@@ -295,6 +295,12 @@ fn imports_go_on_disk_and_the_users_choice_stays() {
     assert!(f.e.skill(&own.node.id).unwrap().on_disk);
     f.undo_last();
     assert!(!f.e.skill(&own.node.id).unwrap().on_disk);
+
+    // Unchosen, a skill with files goes as it is, since its scripts must be on disk to run.
+    f.e.add_attachment(&f.user, &own.node.id, "scripts/run.sh", None, b"echo hi").unwrap();
+    assert!(f.e.skill(&own.node.id).unwrap().on_disk, "files make it go on disk");
+    f.e.set_skill_on_disk(&f.user, &own.node.id, false).unwrap();
+    assert!(!f.e.skill(&own.node.id).unwrap().on_disk, "the user's choice wins");
     let note = f.e.create_node(&f.user, NewNode { title: "Notiz".into(), ..Default::default() });
     let not_a_skill = f.e.set_skill_on_disk(&f.user, &note.unwrap().id, true);
     assert!(matches!(not_a_skill, Err(CoreError::Invalid(_))));

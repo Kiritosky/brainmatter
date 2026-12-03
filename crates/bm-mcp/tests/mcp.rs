@@ -1093,9 +1093,10 @@ async fn the_skill_menu_holds_what_the_prompt_list_offers() {
         s.engine.add_attachment(&user, &id, "scripts/run.py", None, b"print(1)").unwrap();
         id
     };
-    skill("Eigener", vec![]);
-    let public = skill("Oeffentlich", vec![]);
-    s.engine.set_skill_on_disk(&user, &public, true).unwrap();
+    // A skill with files goes as files unless the user chose the vault.
+    let own = skill("Eigener", vec![]);
+    s.engine.set_skill_on_disk(&user, &own, false).unwrap();
+    skill("Oeffentlich", vec![]);
     skill("Nur Arbeit", vec![work.clone()]);
     for (title, body) in [("Wochenrückblick", "Woche {{woche}}"), ("Recall", "Meine Fassung")] {
         let input = NewNode {
@@ -1158,7 +1159,8 @@ async fn the_skill_menu_holds_what_the_prompt_list_offers() {
     let names: Vec<&str> = menu.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(names, all_prompt_names(&r).await);
     assert!(!names.contains(&"setup-project") && names.contains(&"skill-nur-arbeit"));
-    assert!(menu.iter().all(|m| m.files.is_empty() || m.name == "skill-oeffentlich"));
+    let on_disk = ["skill-oeffentlich", "skill-nur-arbeit"];
+    assert!(menu.iter().all(|m| m.files.is_empty() || on_disk.contains(&m.name.as_str())));
     assert!(menu[0].body.contains("`brainmatter-dev`"), "{}", menu[0].body);
 
     c.cancel().await.unwrap();

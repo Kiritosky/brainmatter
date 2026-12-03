@@ -42,17 +42,20 @@ fn source_of(node: &Node) -> Option<SkillSource> {
     serde_json::from_value(props_of(node).get("source")?.clone()).ok()
 }
 
-fn on_disk_of(node: &Node) -> bool {
-    props_of(node).get(ON_DISK).and_then(Value::as_bool).unwrap_or(false)
+/// Unless the user chose, a skill with files goes as it is: its scripts have to be
+/// on disk to run, and a model would otherwise write them out itself on every use.
+fn on_disk_of(node: &Node, has_files: bool) -> bool {
+    props_of(node).get(ON_DISK).and_then(Value::as_bool).unwrap_or(has_files)
 }
 
 fn info(conn: &Connection, node: Node) -> Result<SkillInfo> {
+    let files = attachments::of_node(conn, &node.id)?;
     Ok(SkillInfo {
         slug: slug(&node.title),
         description: description_of(&node),
         source: source_of(&node),
-        on_disk: on_disk_of(&node),
-        files: attachments::of_node(conn, &node.id)?,
+        on_disk: on_disk_of(&node, !files.is_empty()),
+        files,
         projects: rows::projects_of(conn, &node.id)?,
         reviewed: node.reviewed,
         updated_at: node.updated_at,

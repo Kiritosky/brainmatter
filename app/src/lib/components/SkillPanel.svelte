@@ -24,8 +24,8 @@
   let description = $state('');
   let body = $state('');
   let projectIds = $state.raw<Id[]>([]);
-  /** Only while a new one is written; after that the vault has the say. */
-  let draftOnDisk = $state(false);
+  /** Only while a new one is written; after that the vault has the say. Null until chosen. */
+  let draftOnDisk = $state<boolean | null>(null);
   let dirty = $state(false);
   let saving = $state(0);
   let busy = $state(false);
@@ -144,7 +144,7 @@
     error = null;
     try {
       const saved = await api.saveSkill({ id: null, title, description, body, projects: projectIds });
-      if (draftOnDisk) await api.setSkillOnDisk(saved.node.id, true);
+      if (draftOnDisk !== null) await api.setSkillOnDisk(saved.node.id, draftOnDisk);
       if (pending.length) await upload(saved.node.id);
       await ws.select(saved.node.id);
     } catch (e) {
@@ -160,7 +160,6 @@
     { value: 'vault', label: t('Über Brainmatter', 'Through Brainmatter') },
     { value: 'files', label: t('Direkt als Dateien', 'Directly as files') },
   ];
-  const onDisk = $derived(creating ? draftOnDisk : (info?.on_disk ?? false));
 
   function setOnDisk(on: boolean) {
     if (creating) {
@@ -185,6 +184,8 @@
     path: string;
   }
   let pending = $state<Pending[]>([]);
+  // Unchosen, a skill with files goes as files, as the vault decides it.
+  const onDisk = $derived(creating ? (draftOnDisk ?? pending.length > 0) : (info?.on_disk ?? false));
   let pendingKey = 0;
   let uploading = $state(false);
   let dragging = $state(false);

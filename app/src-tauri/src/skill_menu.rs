@@ -516,6 +516,8 @@ mod tests {
             .id;
         let own = f.skill("Release Notes", vec![]);
         f.attach(&own, "template.md", "secret");
+        // With files it would go on disk; the user chose the vault for it.
+        f.engine.set_skill_on_disk(&f.user, &own, false).unwrap();
         f.skill("Only Work", vec![work.clone()]);
         let input = NewNode {
             title: "Weekly".into(),

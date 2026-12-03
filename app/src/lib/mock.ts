@@ -542,7 +542,7 @@ function skillInfo(n: Node): SkillInfo {
     projects: projectsOf(n.id).map((p) => ({ id: p.id, name: p.name })),
     reviewed: n.reviewed,
     source: props.source ?? null,
-    on_disk: props.on_disk ?? false,
+    on_disk: props.on_disk ?? skillFiles(n.id).length > 0,
     updated_at: n.updated_at,
   };
 }
