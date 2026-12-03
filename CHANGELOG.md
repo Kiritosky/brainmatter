@@ -2,10 +2,15 @@
 
 Dieser Text erscheint in der App und auf GitHub. Ein Release ohne Eintrag für seine Version schlägt fehl. Die englische Fassung steht in [CHANGELOG.en.md](CHANGELOG.en.md).
 
-## 1.5.1
+## 1.5.1 · 2026-12-03
+
+Skills mit Skripten liegen jetzt gleich so im Skill-Menü, dass die KI sie ausführen kann.
 
 ### Verbessert
 - **Skills mit Skripten laufen gleich:** Hat ein Skill eigene Dateien, etwa Skripte, kommt er jetzt von selbst direkt als Dateien ins Skill-Menü der Apps. Bisher lag dort nur ein Verweis, und die KI musste die Skripte bei jedem Aufruf erst aus Brainmatter holen und selbst ablegen. Hast du für einen Skill selbst gewählt, bleibt es dabei. Wie alles, was direkt als Dateien geht, liegt er dort unverschlüsselt.
+
+### Behoben
+- Die Bibliothek `cookie`, die Tauri mitbringt, ist wegen einer gemeldeten Schwachstelle auf 0.18.3 aktualisiert.
 
 ## 1.5.0 · 2026-11-14
 

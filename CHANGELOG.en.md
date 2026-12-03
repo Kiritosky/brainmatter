@@ -2,10 +2,15 @@
 
 This text appears in the app when it runs in English, and above the German version in the release notes on GitHub. Every version in [CHANGELOG.md](CHANGELOG.md) needs its entry here too.
 
-## 1.5.1
+## 1.5.1 · 2026-12-03
+
+Skills with scripts now land in the skill menu ready for the AI client to run.
 
 ### Improved
 - **Skills with scripts run right away:** A skill with files of its own, such as scripts, now goes directly as files into the skill menu of apps. Until now only a pointer lay there, and the AI client had to fetch the scripts from Brainmatter and write them out itself every time. Where you chose for a skill yourself, that choice stays. Like everything that goes directly as files, it lies there unencrypted.
+
+### Fixed
+- The `cookie` library that comes with Tauri is updated to 0.18.3 because of a reported vulnerability.
 
 ## 1.5.0 · 2026-11-14
 
