@@ -126,6 +126,7 @@ For chat apps without MCP, **Copy context** in a project's menu puts its descrip
 |---|---|
 | `search`, `get`, `explore`, `find_path`, `similar` | Finding and reading |
 | `capture`, `update`, `link`, `unlink`, `merge`, `attach` | Writing |
+| `project_status`, `brief` | Where a project stands; a short digest of what is known on a topic |
 | `list_projects`, `project_overview`, `create_project`, `update_project`, `delete_project`, `add_to_project`, `remove_from_project` | Projects |
 | `read_attachment`, `unreviewed`, `unlinked`, `recent_changes` | Reviewing |
 | `link_file`, `read_linked_file` | Files on your Mac |
@@ -144,9 +145,11 @@ Connected models also get commands you can call by name, in Claude Code as `/mcp
 | `recall` | Answers a question from what Brainmatter knows |
 | `tidy-project` | Merges duplicates, links loose entries and sorts them into subprojects |
 
+`project_status` reads or replaces a project's status, a single entry that says where it stands and what comes next; `project_overview` shows it first. `brief` condenses what is known on a topic into a few hundred tokens, best first, within a token budget you can set.
+
 Models are also told to save decisions, findings and your corrections without being asked, so what one model learns is there for the next. When you connect a client, Brainmatter can also put a short rule into its own instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` or a Cursor rule) so it turns to Brainmatter before every task, and keeps that rule's wording current. For other clients, the settings give you the rule to copy.
 
-Skills are the vault's answer to scattered prompt files: a description that says when to use them, instructions, and optional files such as scripts. A model sees the descriptions through `list_skills` and loads a skill with `get_skill` when the task fits, whichever client it runs in. Import them from any public GitHub repository that uses the [Agent Skills](https://agentskills.io) layout, a folder with a `SKILL.md`, and update them from there later. An export writes them back in that layout, ready for `~/.claude/skills`. Reviewed skills also appear as prompts, such as `/mcp__brainmatter__skill-pdf-forms`.
+Skills are the vault's answer to scattered prompt files: a description that says when to use them, instructions, and optional files such as scripts. A model sees the descriptions through `list_skills` and loads a skill with `get_skill` when the task fits, whichever client it runs in. Import them from any public GitHub repository that uses the [Agent Skills](https://agentskills.io) layout, a folder with a `SKILL.md`, and update them from there later. An export writes them back in that layout, ready for `~/.claude/skills`. Reviewed skills also appear as prompts, such as `/mcp__brainmatter__skill-pdf-forms`. Every save makes a new version with a hash; while an AI's change waits for you, clients keep getting the version you reviewed, and the app shows only what changed since then, with an Approve button. `get_skill` shows version and hash, and `list_skills` the hashes on request (`hashes: true`), for clients that keep a local copy.
 
 Templates you have reviewed also appear as MCP prompts, so in Claude Code a template called "Code Review" becomes `/mcp__brainmatter__code-review`. A reviewed template named like a command replaces it, which is how you adapt one. Whatever an AI writes or changes in a template stays out of that list until you have looked at it, and connected clients are told when the list changes.
 

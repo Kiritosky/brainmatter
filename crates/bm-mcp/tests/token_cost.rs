@@ -35,10 +35,13 @@ const BUDGETS: &[(&str, usize)] = &[
     // descriptions were terse already; shortening them further would drop guidance.
     // Raised from 3150 for the `hashes` argument of `list_skills` (measured 3171).
     // Raised from 3180 for `project_status` (measured 3284).
-    // Raised from 3290 for `brief` (measured 3395).
+    // Raised from 3290 for `brief` (measured 3395). The two new tools, `project_status`
+    // and `brief`, are what the instructions now point to.
     ("all tool definitions", 3400),
     // Raised from 350 so that every model is told to save what others will need.
-    ("server instructions", 380),
+    // Raised from 380 for `project_status` and `brief` (before a task, at a handoff)
+    // and the hint that a skill's hash shows when it changed (measured 438).
+    ("server instructions", 440),
     ("search (default)", 450),
     ("project_overview", 450),
     ("recent_changes (default)", 400),

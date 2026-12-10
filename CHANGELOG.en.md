@@ -2,6 +2,18 @@
 
 This text appears in the app when it runs in English, and above the German version in the release notes on GitHub. Every version in [CHANGELOG.md](CHANGELOG.md) needs its entry here too.
 
+## 1.6.0 · unreleased
+
+Projects now have a status, an AI client gets the essentials on a topic in short form, and an AI's change to a reviewed skill no longer takes it away from your clients.
+
+### New
+- **Project status:** Every project can have a status: where it stands, what comes next, what is open. An AI client reads and replaces it with `project_status` and writes it when it finishes or hands over. It is first in the project overview, an ordinary entry with history and undo, and you can edit it in the app.
+- **A digest of a topic:** With `brief`, an AI client gets what is known on a topic in one go, best first: decisions, conventions and corrections before tasks, fresher before older. It fits a token budget and never cuts an entry mid-sentence.
+- **Skill versions with a diff:** Every save of a skill makes a new version with a hash. While an AI's change waits for you, the app shows only what changed since your approval, with an Approve button. Clients that keep a skill as a local copy can tell from the hash when it changed.
+
+### Fixed
+- An AI's change to a reviewed skill no longer takes it away from your clients until you look at it; they keep the reviewed version.
+
 ## 1.5.1 · 2026-12-03
 
 Skills with scripts now land in the skill menu ready for the AI client to run.
