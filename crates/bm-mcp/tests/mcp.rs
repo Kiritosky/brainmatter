@@ -1655,3 +1655,32 @@ async fn no_status_yet() {
     c.cancel().await.unwrap();
     s.shutdown.cancel();
 }
+
+#[tokio::test]
+async fn brief_tool_cites_ids() {
+    let s = start().await;
+    let user = Ctx::new(s.engine.ensure_actor(ActorKind::User, "Lasse").unwrap().id);
+    s.engine
+        .create_project(&user, NewProject { name: "Atlas".into(), ..Default::default() })
+        .unwrap();
+    let (_, token) = s.registry.create("Claude", &[Scope::Read, Scope::Write], &[]).unwrap();
+    let c = connect(&s.url, &token).await;
+    let entries: Vec<_> = (1..=3)
+        .map(|i| json!({"title": format!("Release {i}"), "body": "Ship the release on friday.", "projects": ["Atlas"]}))
+        .collect();
+    let (_, err) = call(&c, "capture", json!({"entries": entries})).await;
+    assert!(!err);
+    let (t, err) = call(&c, "brief", json!({"project": "Atlas", "topic": "release"})).await;
+    assert!(!err && t.chars().count().div_ceil(4) <= 1500, "{t}");
+    assert_eq!(t.matches("(#").count(), 3, "{t}");
+    let (t, _) =
+        call(&c, "brief", json!({"project": "Atlas", "topic": "release", "max_tokens": 50})).await;
+    assert!(
+        t.starts_with("Brief on „release“ in Atlas:") && t.chars().count().div_ceil(4) <= 200,
+        "{t}"
+    );
+    let (t, _) = call(&c, "brief", json!({"project": "Atlas", "topic": "zzzqq"})).await;
+    assert!(t.contains("Nothing known about „zzzqq“ in Atlas yet."), "{t}");
+    c.cancel().await.unwrap();
+    s.shutdown.cancel();
+}

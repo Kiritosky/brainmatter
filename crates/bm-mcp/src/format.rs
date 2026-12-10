@@ -125,3 +125,53 @@ mod tests {
         assert_eq!(super::time(951_782_400_000), "2000-02-29 00:00Z");
     }
 }
+
+fn tokens(s: &str) -> usize {
+    s.chars().count().div_ceil(4)
+}
+
+/// Header, the longest best-first prefix of `items` that fits `max_tokens` (an item is never
+/// shortened), and a footer counting the rest. `{shown}` in `header` becomes the prefix length.
+pub(crate) fn render_brief(header: &str, items: &[String], max_tokens: usize) -> String {
+    let build = |k: usize| {
+        let mut out = header.replace("{shown}", &k.to_string());
+        if k > 0 {
+            let _ = write!(out, "\n<entry-content>\n{}\n</entry-content>", items[..k].join("\n"));
+        }
+        if k < items.len() {
+            let _ = write!(out, "\n{} more did not fit in {max_tokens} tokens.", items.len() - k);
+        }
+        out
+    };
+    (0..=items.len()).rev().map(build).find(|o| tokens(o) <= max_tokens).unwrap_or_else(|| build(0))
+}
+
+#[cfg(test)]
+mod brief_tests {
+    use super::{render_brief, tokens};
+
+    fn items(n: usize) -> Vec<String> {
+        (0..n)
+            .map(|i| format!("- note · Item {i} (#0000000{i}, 2026-12-01): {}", "x".repeat(160)))
+            .collect()
+    }
+
+    #[test]
+    fn render_brief_stays_in_budget() {
+        let all = items(30);
+        let out = render_brief("Brief: {shown} of 30.", &all, 300);
+        assert!(tokens(&out) <= 300, "{}", tokens(&out));
+        let lines: Vec<_> = out.lines().filter(|l| l.starts_with("- ")).collect();
+        let k = lines.len();
+        assert!(k > 0 && k < 30);
+        assert_eq!(lines, all[..k].iter().map(String::as_str).collect::<Vec<_>>());
+        assert!(out.contains(&format!("{} more did not fit in 300 tokens.", 30 - k)), "{out}");
+        assert!(out.starts_with(&format!("Brief: {k} of 30.")));
+    }
+
+    #[test]
+    fn render_brief_without_drops_has_no_footer() {
+        let out = render_brief("H", &items(2), 1500);
+        assert!(!out.contains("did not fit") && out.contains("</entry-content>"), "{out}");
+    }
+}

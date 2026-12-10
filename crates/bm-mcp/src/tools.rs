@@ -1392,6 +1392,58 @@ fn status_block(cx: &ToolCx, head: &str, s: &ProjectStatus) -> String {
     out
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct BriefArgs {
+    /// Project.
+    pub project: String,
+    /// Words, as for search. Empty: the most recent.
+    #[serde(default)]
+    pub topic: String,
+    /// Default 1500.
+    pub max_tokens: Option<usize>,
+}
+
+pub(crate) fn brief(cx: &ToolCx, a: BriefArgs) -> Out {
+    let id = cx.project(&a.project)?;
+    let max_tokens = a.max_tokens.unwrap_or(1500).clamp(200, 8000);
+    let vector = || {
+        cx.embedder.as_ref().and_then(|e| {
+            e.embed_query(&a.topic)
+                .map_err(|err| tracing::warn!("query embedding failed: {err}"))
+                .ok()
+        })
+    };
+    let mut found = Vec::new();
+    for it in cx.engine.brief(&id, &a.topic, vector, bm_core::time::now_ms())? {
+        if cx.visible(&it.node.id)? {
+            found.push(it);
+        }
+    }
+    if found.is_empty() {
+        return Ok(format!("Nothing known about „{}“ in {} yet.", a.topic, a.project));
+    }
+    let lines: Vec<String> = found
+        .iter()
+        .map(|it| {
+            format!(
+                "- {} · {} ({}, {}): {}",
+                it.node.kind,
+                it.node.title,
+                format::short(&it.node.id),
+                &format::time(it.updated_at)[..10],
+                it.excerpt
+            )
+        })
+        .collect();
+    let header = format!(
+        "Brief on „{}“ in {}: {{shown}} of {}. `get` an id for details.",
+        a.topic,
+        a.project,
+        lines.len()
+    );
+    Ok(format::render_brief(&header, &lines, max_tokens))
+}
+
 pub(crate) fn project_status(cx: &ToolCx, a: ProjectStatusArgs) -> Out {
     let id = cx.project(&a.project)?;
     if let Some(text) = a.status {
