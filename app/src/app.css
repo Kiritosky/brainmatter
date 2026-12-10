@@ -23,6 +23,9 @@
   --color-ai: #b5a0ec;
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Text on the green and red tints of a diff; darker in light, where the plain colours are weak. */
+  --diff-ok: var(--color-ok);
+  --diff-danger: var(--color-danger);
 }
 
 @media (prefers-color-scheme: light) {
@@ -39,6 +42,8 @@
     --color-accent: var(--accent-on-light);
     --color-accent-strong: var(--accent-strong-on-light);
     --color-ok: #17935f;
+    --diff-ok: #0e6b43;
+    --diff-danger: #a82424;
     --color-warn: #b37a00;
     --color-danger: #d93d3d;
     --color-ai: #7654c4;
@@ -98,6 +103,8 @@
   --color-accent: var(--accent-on-light);
   --color-accent-strong: var(--accent-strong-on-light);
   --color-ok: #17935f;
+  --diff-ok: #0e6b43;
+  --diff-danger: #a82424;
   --color-warn: #b37a00;
   --color-danger: #d93d3d;
   --color-ai: #7654c4;

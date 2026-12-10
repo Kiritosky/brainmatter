@@ -2,10 +2,13 @@ export type DiffLine = { op: ' ' | '+' | '-'; text: string };
 
 const MAX_LINES = 2000;
 
+/** A final newline ends the last line; it does not start another. */
+const lines = (text: string) => (text === '' ? [] : text.replace(/\n$/, '').split('\n'));
+
 /** Line by line, by the longest common subsequence. */
 export function lineDiff(before: string, after: string): DiffLine[] {
-  const a = before === '' ? [] : before.split('\n');
-  const b = after === '' ? [] : after.split('\n');
+  const a = lines(before);
+  const b = lines(after);
   // shortcut: the table is quadratic, so bigger texts show as fully replaced.
   if (a.length > MAX_LINES || b.length > MAX_LINES) {
     return [...a.map((text) => ({ op: '-' as const, text })), ...b.map((text) => ({ op: '+' as const, text }))];
@@ -45,4 +48,15 @@ export function hunks(lines: DiffLine[], context = 2): (DiffLine | { op: '…'; 
   });
   if (skipped && out.length) out.push({ op: '…', skipped });
   return out;
+}
+
+/** Files added (+), removed (-) and changed (~, same path, other content), by path and blob. */
+export function fileChanges(before: { filename: string; blob_id: string }[], after: { filename: string; blob_id: string }[]) {
+  const was = new Map(before.map((f) => [f.filename, f.blob_id]));
+  const now = new Map(after.map((f) => [f.filename, f.blob_id]));
+  return [
+    ...[...now].filter(([p]) => !was.has(p)).map(([path]) => ({ op: '+' as const, path })),
+    ...[...was].filter(([p]) => !now.has(p)).map(([path]) => ({ op: '-' as const, path })),
+    ...[...now].filter(([p, b]) => was.has(p) && was.get(p) !== b).map(([path]) => ({ op: '~' as const, path })),
+  ];
 }
