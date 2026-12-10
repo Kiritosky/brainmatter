@@ -2,7 +2,7 @@
 
 This text appears in the app when it runs in English, and above the German version in the release notes on GitHub. Every version in [CHANGELOG.md](CHANGELOG.md) needs its entry here too.
 
-## 1.6.0 · unreleased
+## 1.6.0 · 2026-12-10
 
 Projects now have a status, an AI client gets the essentials on a topic in short form, and an AI's change to a reviewed skill no longer takes it away from your clients.
 
