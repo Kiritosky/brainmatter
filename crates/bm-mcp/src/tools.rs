@@ -1405,16 +1405,21 @@ pub(crate) fn project_status(cx: &ToolCx, a: ProjectStatusArgs) -> Out {
             format::short(&s.node.id)
         ));
     }
-    // The overview carries the path and the status.
-    let o = cx.engine.project_overview(&id)?;
-    let Some(s) = o.status else {
+    let projects = cx.engine.projects()?;
+    let mut path = Vec::new();
+    let mut cur = Some(id.clone());
+    while let Some(pid) = cur {
+        let Some(p) = projects.iter().find(|x| x.project.id == pid) else { break };
+        path.push(p.project.name.as_str());
+        cur = p.project.parent_id.clone();
+    }
+    path.reverse();
+    let Some(s) = cx.engine.project_status(&id)? else {
         return Ok(format!(
             "No status for {} yet. Set one with `project_status` and `status`.",
-            o.project.name
+            path.last().copied().unwrap_or(&a.project)
         ));
     };
-    let mut path: Vec<_> = o.path.iter().map(|p| p.name.as_str()).collect();
-    path.push(&o.project.name);
     Ok(status_block(cx, &format!("Status of {}", path.join(" › ")), &s))
 }
 

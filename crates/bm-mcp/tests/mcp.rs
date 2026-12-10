@@ -1595,6 +1595,16 @@ async fn status_round_trip() {
         t.contains("Next: ship 1.6") && t.contains("ref 44580ab") && t.contains("by Claude"),
         "{t}"
     );
+    let (t, _) = call(&c, "project_status", json!({"project": "Atlas", "status": "No ref"})).await;
+    assert!(!t.contains("· ref"), "{t}");
+    let (t, _) = call(&c, "project_status", json!({"project": "Atlas"})).await;
+    assert!(t.contains("No ref") && !t.contains("· ref"), "{t}");
+    call(
+        &c,
+        "project_status",
+        json!({"project": "Atlas", "status": "Next: ship 1.6", "ref": "44580ab"}),
+    )
+    .await;
     let (t, _) = call(&c, "project_overview", json!({"project": "Atlas"})).await;
     let (status, desc) = (t.find("Next: ship 1.6").unwrap(), t.find("About Atlas").unwrap());
     assert!(status < desc, "{t}");
@@ -1640,6 +1650,8 @@ async fn no_status_yet() {
     let c = connect(&s.url, &token).await;
     let (t, err) = call(&c, "project_status", json!({"project": "Empty"})).await;
     assert!(!err && t.contains("No status for Empty yet"), "{t}");
+    let (t, _) = call(&c, "project_overview", json!({"project": "Empty"})).await;
+    assert!(!t.contains("Status ·"), "{t}");
     c.cancel().await.unwrap();
     s.shutdown.cancel();
 }
