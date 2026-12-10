@@ -1566,3 +1566,80 @@ async fn reviewed_skill_file_is_served() {
     c.cancel().await.unwrap();
     s.shutdown.cancel();
 }
+
+#[tokio::test]
+async fn status_round_trip() {
+    let s = start().await;
+    let user = Ctx::new(s.engine.ensure_actor(ActorKind::User, "Lasse").unwrap().id);
+    s.engine
+        .create_project(
+            &user,
+            NewProject {
+                name: "Atlas".into(),
+                description: "About Atlas".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let (_, token) = s.registry.create("Claude", &[Scope::Read, Scope::Write], &[]).unwrap();
+    let c = connect(&s.url, &token).await;
+    let (t, err) = call(
+        &c,
+        "project_status",
+        json!({"project": "Atlas", "status": "Next: ship 1.6", "ref": "44580ab"}),
+    )
+    .await;
+    assert!(!err && t.contains("Replaced the status of Atlas"), "{t}");
+    let (t, _) = call(&c, "project_status", json!({"project": "Atlas"})).await;
+    assert!(
+        t.contains("Next: ship 1.6") && t.contains("ref 44580ab") && t.contains("by Claude"),
+        "{t}"
+    );
+    let (t, _) = call(&c, "project_overview", json!({"project": "Atlas"})).await;
+    let (status, desc) = (t.find("Next: ship 1.6").unwrap(), t.find("About Atlas").unwrap());
+    assert!(status < desc, "{t}");
+    c.cancel().await.unwrap();
+    s.shutdown.cancel();
+}
+
+#[tokio::test]
+async fn status_respects_scopes() {
+    let s = start().await;
+    let user = Ctx::new(s.engine.ensure_actor(ActorKind::User, "Lasse").unwrap().id);
+    let a = s
+        .engine
+        .create_project(&user, NewProject { name: "A".into(), ..Default::default() })
+        .unwrap();
+    s.engine.create_project(&user, NewProject { name: "B".into(), ..Default::default() }).unwrap();
+    let (_, reader) = s.registry.create("Reader", &[Scope::Read], &[]).unwrap();
+    let r = connect(&s.url, &reader).await;
+    let (t, err) = call(&r, "project_status", json!({"project": "A", "status": "x"})).await;
+    assert!(err && t.contains("may not write"), "{t}");
+    let (_, scoped) = s
+        .registry
+        .create("Scoped", &[Scope::Read, Scope::Write], std::slice::from_ref(&a.id))
+        .unwrap();
+    let w = connect(&s.url, &scoped).await;
+    let (t, err) = call(&w, "project_status", json!({"project": "B", "status": "x"})).await;
+    assert!(err && t.contains("No project"), "{t}");
+    let (t, err) = call(&w, "project_status", json!({"project": "B"})).await;
+    assert!(err && t.contains("No project"), "{t}");
+    r.cancel().await.unwrap();
+    w.cancel().await.unwrap();
+    s.shutdown.cancel();
+}
+
+#[tokio::test]
+async fn no_status_yet() {
+    let s = start().await;
+    let user = Ctx::new(s.engine.ensure_actor(ActorKind::User, "Lasse").unwrap().id);
+    s.engine
+        .create_project(&user, NewProject { name: "Empty".into(), ..Default::default() })
+        .unwrap();
+    let (_, token) = s.registry.create("Claude", &[Scope::Read], &[]).unwrap();
+    let c = connect(&s.url, &token).await;
+    let (t, err) = call(&c, "project_status", json!({"project": "Empty"})).await;
+    assert!(!err && t.contains("No status for Empty yet"), "{t}");
+    c.cancel().await.unwrap();
+    s.shutdown.cancel();
+}

@@ -63,10 +63,7 @@ impl BrainmatterMcp {
             .cloned()
             .ok_or_else(|| ErrorData::internal_error("request without client", None))?;
         if !client.can(scope) {
-            let scope = format!("{scope:?}").to_lowercase();
-            return Ok(error(format!(
-                "This token may not {scope}. The user can grant it in Brainmatter → Settings → AI clients."
-            )));
+            return Ok(error(tools::refusal(scope)));
         }
 
         let hub = self.hub.clone();
@@ -183,6 +180,17 @@ impl BrainmatterMcp {
         Parameters(args): Parameters<tools::ProjectArgs>,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(&parts, "project_overview", Scope::Read, args, tools::project_overview).await
+    }
+
+    #[tool(
+        description = "A project's status: where it stands, what comes next, open items. Without `status` it reads it; with it, it replaces it."
+    )]
+    async fn project_status(
+        &self,
+        Extension(parts): Extension<Parts>,
+        Parameters(args): Parameters<tools::ProjectStatusArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(&parts, "project_status", Scope::Read, args, tools::project_status).await
     }
 
     #[tool(description = "Create a project, or a subproject under `parent`.")]

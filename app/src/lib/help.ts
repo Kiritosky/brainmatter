@@ -176,6 +176,7 @@ export const MCP_TOOLS: { title: string; tools: { name: string; about: string }[
     tools: [
       { name: 'list_projects', about: t('Alle Projekte als Baum', 'All projects as a tree') },
       { name: 'project_overview', about: t('Zusammenfassung eines Projekts', 'Summary of a project') },
+      { name: 'project_status', about: t('Stand eines Projekts lesen oder setzen', 'Read or set where a project stands') },
       { name: 'create_project', about: t('Projekt oder Unterprojekt anlegen', 'Create a project or subproject') },
       { name: 'update_project', about: t('Umbenennen, beschreiben, verschieben', 'Rename, describe, move') },
       { name: 'delete_project', about: t('Projekt löschen, die Einträge bleiben', 'Delete a project; its entries stay') },

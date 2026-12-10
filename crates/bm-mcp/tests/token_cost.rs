@@ -34,7 +34,8 @@ const BUDGETS: &[(&str, usize)] = &[
     // Raised from 3000 for the three skill tools, about 210 tokens. The other
     // descriptions were terse already; shortening them further would drop guidance.
     // Raised from 3150 for the `hashes` argument of `list_skills` (measured 3171).
-    ("all tool definitions", 3180),
+    // Raised from 3180 for `project_status` (measured 3284).
+    ("all tool definitions", 3290),
     // Raised from 350 so that every model is told to save what others will need.
     ("server instructions", 380),
     ("search (default)", 450),
