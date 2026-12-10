@@ -145,7 +145,7 @@ Connected models also get commands you can call by name, in Claude Code as `/mcp
 | `recall` | Answers a question from what Brainmatter knows |
 | `tidy-project` | Merges duplicates, links loose entries and sorts them into subprojects |
 
-`project_status` reads or replaces a project's status, a single entry that says where it stands and what comes next; `project_overview` shows it first. `brief` condenses what is known on a topic into a few hundred tokens, best first, within a token budget you can set (1,500 by default, 200 to 8,000), dropping whole items rather than cutting one. Replacing the status needs a token that may write.
+`project_status` reads or replaces a project's status, a single entry that says where it stands and what comes next; `project_overview` shows it first. `brief` condenses what is known on a topic into a short digest, best first, within a token budget you can set (1,500 by default, 200 to 8,000), dropping whole items rather than cutting one. Replacing the status needs a token that may write.
 
 Models are also told to save decisions, findings and your corrections without being asked, so what one model learns is there for the next. When you connect a client, Brainmatter can also put a short rule into its own instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` or a Cursor rule) so it turns to Brainmatter before every task, and keeps that rule's wording current. For other clients, the settings give you the rule to copy.
 
