@@ -21,6 +21,7 @@ const MIGRATIONS: &[(&str, Option<DataStep>)] = &[
     (V9, None),
     (V10, None),
     (V11, None),
+    (V12, Some(backfill_skill_versions)),
 ];
 
 pub(super) fn migrate(conn: &mut Connection) -> Result<(), StoreError> {
@@ -309,6 +310,68 @@ CREATE INDEX nodes_kind_title_idx ON nodes(kind, title COLLATE NOCASE) WHERE del
 CREATE INDEX nodes_unreviewed_idx ON nodes(updated_at) WHERE deleted_at IS NULL AND reviewed = 0;
 "#;
 
+// Every distinct content a skill had, and which of them the user reviewed. Outside
+// the undo history: a log of versions, not a change.
+const V12: &str = r#"
+CREATE TABLE skill_versions (
+    node_id     TEXT NOT NULL REFERENCES nodes(id),
+    version     INTEGER NOT NULL,
+    hash        TEXT NOT NULL,
+    description TEXT NOT NULL,
+    body        TEXT NOT NULL,
+    files       TEXT NOT NULL DEFAULT '[]', -- attachment ids, JSON
+    saved_at    INTEGER NOT NULL,
+    saved_by    TEXT NOT NULL REFERENCES actors(id),
+    reviewed_at INTEGER,
+    PRIMARY KEY (node_id, version)
+) WITHOUT ROWID;
+"#;
+
+// A skill an AI changed before this update has no reviewed version to fall back to;
+// it behaves as before until the user reviews it.
+fn backfill_skill_versions(conn: &Connection) -> rusqlite::Result<()> {
+    let mut select = conn.prepare(
+        "SELECT id, body, props, reviewed, updated_at, updated_by FROM nodes
+         WHERE kind = 'skill' AND deleted_at IS NULL",
+    )?;
+    type Row = (String, String, Option<String>, bool, i64, String);
+    let skills: Vec<Row> = select
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut files = conn.prepare(
+        "SELECT id, filename, blob_id FROM attachments
+         WHERE node_id = ?1 AND deleted_at IS NULL ORDER BY created_at, id",
+    )?;
+    for (id, body, props, reviewed, at, by) in skills {
+        let description = props
+            .and_then(|p| serde_json::from_str::<serde_json::Value>(&p).ok())
+            .and_then(|p| p.get("description")?.as_str().map(str::to_string))
+            .unwrap_or_default();
+        let found: Vec<(String, String, String)> = files
+            .query_map([&id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let pairs: Vec<(&str, &str)> = found.iter().map(|f| (f.1.as_str(), f.2.as_str())).collect();
+        let hash = crate::skills::skill_hash(&description, &body, &pairs);
+        let ids: Vec<&str> = found.iter().map(|f| f.0.as_str()).collect();
+        conn.execute(
+            "INSERT INTO skill_versions
+             (node_id, version, hash, description, body, files, saved_at, saved_by, reviewed_at)
+             VALUES (?1, 1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            rusqlite::params![
+                id,
+                hash,
+                description,
+                body,
+                serde_json::to_string(&ids).unwrap_or_else(|_| "[]".into()),
+                at,
+                by,
+                reviewed.then_some(at)
+            ],
+        )?;
+    }
+    Ok(())
+}
+
 // Upkeep, all view state outside the undo history:
 // - how often an entry was read in full, and when and by whom last;
 // - when the user last confirmed an entry is still current despite its paths;
@@ -367,3 +430,49 @@ CREATE INDEX doc_pages_project_idx ON doc_pages(project_id, parent_id, sort);
 CREATE UNIQUE INDEX doc_pages_source_idx ON doc_pages(source_id, source_path)
     WHERE source_id IS NOT NULL;
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migration_backfills_skill_versions() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::store::register_functions(&conn).unwrap();
+        for (i, (sql, data)) in MIGRATIONS[..11].iter().enumerate() {
+            conn.execute_batch(sql).unwrap();
+            if let Some(step) = data {
+                step(&conn).unwrap();
+            }
+            conn.pragma_update(None, "user_version", i as u32 + 1).unwrap();
+        }
+        conn.execute(
+            "INSERT INTO actors (id, kind, name, created_at) VALUES ('a', 'user', 'U', 1)",
+            [],
+        )
+        .unwrap();
+        for (id, body, reviewed) in [("r", "B1", 1), ("u", "B2", 0)] {
+            conn.execute(
+                "INSERT INTO nodes (id, title, body, kind, props, reviewed, created_at, updated_at,
+                 created_by, updated_by) VALUES (?1, ?1, ?2, 'skill', '{\"description\":\"D\"}', ?3, 5, 7, 'a', 'a')",
+                rusqlite::params![id, body, reviewed],
+            )
+            .unwrap();
+        }
+        migrate(&mut conn).unwrap();
+        let row = |id: &str| -> (i64, String, Option<i64>, i64, String) {
+            conn.query_row(
+                "SELECT version, hash, reviewed_at, saved_at, saved_by FROM skill_versions WHERE node_id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
+            .unwrap()
+        };
+        let (v, hash, reviewed_at, saved_at, by) = row("r");
+        assert_eq!((v, reviewed_at, saved_at, by.as_str()), (1, Some(7), 7, "a"));
+        assert_eq!(hash, crate::skills::skill_hash("D", "B1", &[]));
+        let (v, hash, reviewed_at, ..) = row("u");
+        assert_eq!((v, reviewed_at), (1, None));
+        assert_eq!(hash, crate::skills::skill_hash("D", "B2", &[]));
+    }
+}

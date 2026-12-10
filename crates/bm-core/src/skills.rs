@@ -39,6 +39,21 @@ pub struct SkillText {
 /// The `metadata` key that marks a folder as written by an app.
 const MANAGED_BY: &str = "managed-by";
 
+/// Identifies a skill's content: description, body and each file's path and blob. Not the
+/// title, since clients key their caches by name.
+pub fn skill_hash(description: &str, body: &str, files: &[(&str, &str)]) -> String {
+    let mut sorted = files.to_vec();
+    sorted.sort_unstable();
+    let mut h = blake3::Hasher::new();
+    for part in [description, body] {
+        h.update(part.as_bytes()).update(&[0]);
+    }
+    for (path, blob) in sorted {
+        h.update(path.as_bytes()).update(&[0]).update(blob.as_bytes()).update(&[0]);
+    }
+    h.finalize().to_hex().to_string()
+}
+
 pub fn parse(text: &str) -> SkillText {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text).replace("\r\n", "\n");
     let Some((front, body)) = split_front_matter(&text) else {

@@ -404,3 +404,135 @@ fn a_folder_of_skills_from_elsewhere_comes_in_too() {
             .any(|s| s.path == "big/SKILL.md" && s.reason == SkipReason::TooLarge)
     );
 }
+
+fn ai_ctx(f: &Fixture) -> Ctx {
+    Ctx::new(f.e.ensure_actor(ActorKind::Ai, "KI").unwrap().id)
+}
+
+fn resave(f: &Fixture, ctx: &Ctx, skill: &SkillInfo, body: &str) -> SkillInfo {
+    let input = SkillInput {
+        id: Some(skill.node.id.clone()),
+        title: skill.node.title.clone(),
+        description: skill.description.clone(),
+        body: body.into(),
+        projects: vec![],
+    };
+    f.e.save_skill(ctx, input).unwrap()
+}
+
+fn approve(f: &Fixture, id: &bm_core::ids::NodeId) {
+    let patch = NodePatch { reviewed: Some(true), ..Default::default() };
+    f.e.update_node(&f.user, id, patch).unwrap();
+}
+
+/// A reviewed skill with body "v1" and an AI that changed it to "v2".
+fn pending() -> (Fixture, Ctx, SkillInfo) {
+    let f = setup();
+    let input = SkillInput {
+        id: None,
+        title: "PDF".into(),
+        description: "Formulare".into(),
+        body: "v1".into(),
+        projects: vec![],
+    };
+    let s = f.e.save_skill(&f.user, input).unwrap();
+    let ai = ai_ctx(&f);
+    let s = resave(&f, &ai, &s, "v2");
+    (f, ai, s)
+}
+
+#[test]
+fn ai_edit_keeps_serving_the_reviewed_version() {
+    let (f, _, s) = pending();
+    let s = f.e.skill(&s.node.id).unwrap();
+    assert_eq!(s.body, "v2");
+    assert!(!s.reviewed);
+    let approved = s.approved.clone().unwrap();
+    assert_eq!(approved.body, "v1");
+    let served = s.served();
+    assert_eq!(served.body, "v1");
+    assert!(served.reviewed && served.pending);
+    assert_eq!(served.hash, approved.hash);
+}
+
+#[test]
+fn approving_serves_the_new_version() {
+    let (f, _, s) = pending();
+    approve(&f, &s.node.id);
+    let s = f.e.skill(&s.node.id).unwrap();
+    assert!(s.approved.is_none());
+    let served = s.served();
+    assert_eq!(served.body, "v2");
+    assert!(!served.pending && served.reviewed);
+    let count = f.e.skill(&served.node.id).unwrap().version;
+    assert_eq!(count, 2);
+}
+
+#[test]
+fn two_pending_saves_diff_against_the_reviewed_one() {
+    let (f, ai, s) = pending();
+    let s = resave(&f, &ai, &s, "v3");
+    assert_eq!(s.approved.unwrap().body, "v1");
+    assert_eq!(s.version, 3);
+}
+
+#[test]
+fn new_ai_skill_behaves_as_today() {
+    let f = setup();
+    let ai = ai_ctx(&f);
+    let input = SkillInput {
+        id: None,
+        title: "Neu".into(),
+        description: "d".into(),
+        body: "b".into(),
+        projects: vec![],
+    };
+    let s = f.e.save_skill(&ai, input).unwrap().served();
+    assert!(!s.reviewed && !s.pending && s.approved.is_none());
+}
+
+#[test]
+fn same_content_makes_no_new_version() {
+    let f = setup();
+    let s = f.skill("PDF", "Formulare", &[]);
+    let s = resave(&f, &f.user, &s, "gleich");
+    let s = resave(&f, &f.user, &s, "gleich");
+    assert_eq!(s.version, 2, "create plus the first body change");
+    assert_eq!(s.hash, bm_core::skills::skill_hash("Formulare", "gleich", &[]));
+    let again = resave(&f, &f.user, &s, "gleich");
+    assert_eq!(again.version, 2);
+}
+
+#[test]
+fn hash_covers_files() {
+    let f = setup();
+    let s = f.skill("PDF", "Formulare", &[]);
+    f.e.add_attachment(&f.user, &s.node.id, "a.py", None, b"x").unwrap();
+    let after = f.e.skill(&s.node.id).unwrap();
+    assert_ne!(after.hash, s.hash);
+    assert_eq!(after.version, s.version + 1);
+}
+
+#[test]
+fn reviewed_files_stay_readable_while_pending() {
+    let f = setup();
+    let s = f.skill("PDF", "Formulare", &[]);
+    f.e.add_attachment(&f.user, &s.node.id, "a.py", None, b"print(1)").unwrap();
+    let s = f.e.skill(&s.node.id).unwrap();
+    f.e.delete_attachment(&ai_ctx(&f), &s.files[0].id).unwrap();
+    let served = f.e.skill(&s.node.id).unwrap().served();
+    assert!(served.pending);
+    assert_eq!(served.files.len(), 1);
+    assert_eq!(served.files[0].filename, "a.py");
+    assert_eq!(f.e.file_data(&served.files[0]).unwrap(), b"print(1)");
+}
+
+#[test]
+fn revert_of_an_ai_edit_needs_no_review() {
+    let (f, _, s) = pending();
+    f.undo_last();
+    let s = f.e.skill(&s.node.id).unwrap();
+    assert!(s.reviewed);
+    assert!(s.approved.is_none());
+    assert_eq!(s.body, "v1");
+}

@@ -26,7 +26,7 @@ const MAX_DESCRIPTION_CHARS: usize = 1024;
 pub(crate) enum Offer {
     Command(&'static Command),
     Template(TemplateInfo),
-    Skill(SkillInfo),
+    Skill(Box<SkillInfo>),
 }
 
 impl Offer {
@@ -91,7 +91,7 @@ fn vault_offers(engine: &Engine, client: &Client) -> Result<Vec<Offer>, CoreErro
             && !skill.slug.is_empty()
             && tools::skill_in_scope(scope.as_ref(), &skill);
         if fits && !out.iter().any(|o| o.name() == name) {
-            out.push(Offer::Skill(skill));
+            out.push(Offer::Skill(Box::new(skill)));
         }
     }
     Ok(out)

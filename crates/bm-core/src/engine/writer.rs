@@ -7,7 +7,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use crate::{
     error::Result,
     events::Event,
-    ids::{ActorId, ChangeSetId},
+    ids::{ActorId, ChangeSetId, NodeId},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -104,6 +104,19 @@ impl<'c> Writer<'c> {
 
     pub(crate) fn emit(&mut self, event: Event) {
         self.events.push(event);
+    }
+
+    /// The entries this change touched, each once.
+    pub(crate) fn upserted_nodes(&self) -> Vec<NodeId> {
+        let mut out: Vec<NodeId> = Vec::new();
+        for e in &self.events {
+            if let Event::NodeUpserted { id } = e
+                && !out.contains(id)
+            {
+                out.push(id.clone());
+            }
+        }
+        out
     }
 
     pub(crate) fn finish(self) -> (usize, Vec<Event>) {
