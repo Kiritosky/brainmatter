@@ -8,9 +8,10 @@
   import ProjectPicker from '#lib/ui/ProjectPicker.svelte';
   import Segmented from '#lib/ui/Segmented.svelte';
   import { ws } from '#lib/workspace.svelte.ts';
-  import { pop } from '#lib/ui/motion.ts';
+  import { fadeQuick, pop } from '#lib/ui/motion.ts';
   import AttachmentPreview from './AttachmentPreview.svelte';
   import MarkdownEditor from './MarkdownEditor.svelte';
+  import SkillDiff from './SkillDiff.svelte';
 
   /** The skill to edit; none while a new one is written. */
   let { id = null }: { id?: Id | null } = $props();
@@ -121,7 +122,8 @@
   async function markReviewed() {
     try {
       await api.updateNode(skillId!, { reviewed: true });
-      if (info) info = { ...info, reviewed: true };
+      if (info) info = { ...info, reviewed: true, approved: null };
+      await load();
     } catch (e) {
       ws.notify(errorMessage(e));
     }
@@ -333,7 +335,7 @@
 
   <header class="flex h-11 shrink-0 items-center gap-1 border-b border-line-soft px-3" data-tauri-drag-region>
     <span class="chip gap-1"><Puzzle size={11} /> {creating ? t('Neuer Skill', 'New skill') : 'Skill'}</span>
-    {#if info && !info.reviewed}
+    {#if info && !info.reviewed && !info.approved}
       <button class="chip gap-1.5 !border-ai/30 !bg-ai/10 !text-ai transition-colors hover:!bg-ai/20"
         title={t('Von einer KI geschrieben. Klicken, um ihn als geprüft zu markieren; erst dann bekommen KIs ihn auch als Befehl.', 'Written by an AI client. Click to mark it as reviewed; only then do AI clients get it as a command too.')}
         onclick={markReviewed}>
@@ -362,6 +364,11 @@
       oninput={changed}
       onblur={() => save()}
       onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} />
+    {#if info?.approved}
+      <div class="mt-3" out:fadeQuick>
+        <SkillDiff now={info} approved={info.approved} onapprove={markReviewed} />
+      </div>
+    {/if}
     {#if !creating && dirty && missing === 'title'}
       <p class="mt-0.5 text-xs text-warn" in:pop={{ duration: 120, y: -2 }}>{t('Ohne Namen wird nicht gespeichert.', 'Without a name, nothing is saved.')}</p>
     {/if}

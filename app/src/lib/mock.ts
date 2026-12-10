@@ -24,6 +24,7 @@ import type {
   SearchHit,
   Settings,
   SkillInfo,
+  SkillVersion,
   SkillSource,
   Status,
 } from './api';
@@ -419,7 +420,7 @@ function addAttachment(body: Uint8Array) {
   const len = view.getUint32(0, true);
   const input = JSON.parse(new TextDecoder().decode(body.subarray(4, 4 + len)));
   const bytes = body.slice(4 + len);
-  const meta: Attachment = { id: id(), node_id: input.node, filename: input.filename, mime: input.mime ?? 'application/octet-stream', size: bytes.length, created_at: now(), created_by: USER };
+  const meta: Attachment = { id: id(), node_id: input.node, filename: input.filename, mime: input.mime ?? 'application/octet-stream', size: bytes.length, blob_id: textHash(new TextDecoder().decode(bytes)), created_at: now(), created_by: USER };
   attachments.set(meta.id, { meta, bytes, deleted: false });
   record(`„${meta.filename}“ an „${live(input.node).title}“ angehängt`, [input.node]);
   notify({ type: 'node_upserted', id: input.node });
@@ -507,7 +508,13 @@ function projectContext(pid: string): string {
 }
 
 // Skills: entries of kind `skill`, their files are attachments named by their path.
-type SkillProps = { description: string; source?: SkillSource; on_disk?: boolean };
+type SkillProps = { description: string; source?: SkillSource; on_disk?: boolean; reviewed_version?: SkillVersion };
+/** Any stable string hash; the vault uses BLAKE3. */
+const textHash = (text: string) => {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = (Math.imul(h, 33) + text.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(16).padStart(8, '0');
+};
 interface RepoSkill {
   path: string;
   name: string;
@@ -522,7 +529,7 @@ const mimeOf = (path: string) => MIME[path.split('.').pop()!.toLowerCase()] ?? '
 
 function addSkillFile(node: string, path: string, text: string) {
   const data = bytes(text);
-  const meta: Attachment = { id: id(), node_id: node, filename: path, mime: mimeOf(path), size: data.length, created_at: now(), created_by: USER };
+  const meta: Attachment = { id: id(), node_id: node, filename: path, mime: mimeOf(path), size: data.length, blob_id: textHash(text), created_at: now(), created_by: USER };
   attachments.set(meta.id, { meta, bytes: data, deleted: false });
 }
 
@@ -533,12 +540,19 @@ const liveSkills = () => [...nodes.values()].filter((n) => !n.deleted_at && n.ki
 
 function skillInfo(n: Node): SkillInfo {
   const props = (n.props ?? { description: '' }) as SkillProps;
+  const files = skillFiles(n.id);
+  const hash = textHash([props.description, n.body, ...files.map((f) => f.filename)].join('\0'));
+  const last = props.reviewed_version;
   return {
+    hash,
+    version: last ? last.version + 1 : 1,
+    approved: !n.reviewed && last && last.hash !== hash ? last : null,
+    pending: false,
     node: { id: n.id, title: n.title, kind: n.kind },
     slug: skillSlug(n.title),
     description: props.description,
     body: n.body,
-    files: skillFiles(n.id),
+    files,
     projects: projectsOf(n.id).map((p) => ({ id: p.id, name: p.name })),
     reviewed: n.reviewed,
     source: props.source ?? null,
@@ -705,6 +719,42 @@ function seedSkills(bm: Project, core: Project) {
   );
   written.created_by = 'actor-Claude Code';
   written.updated_by = 'actor-Claude Code';
+
+  // Reviewed once, then an AI changed it: the app shows what changed since.
+  const summary = skill(
+    t('Sitzung zusammenfassen', 'Summarising a session'),
+    t(
+      'Fasst eine Sitzung zusammen und hält Beschlüsse und offene Punkte im Projekt fest. Nutzen, wenn jemand eine Zusammenfassung will.',
+      'Summarises a session and saves decisions and open points in the project. Use when someone wants a summary.',
+    ),
+    t(
+      '## Vorgehen\n\n1. Die Sitzung von Anfang bis Ende lesen.\n2. Beschlüsse und offene Punkte sammeln.\n3. Alles in höchstens fünf Zeilen schreiben.\n4. Im Projekt festhalten.\n5. Zahlen und Namen genau übernehmen.\n6. Die Liste der Beschlüsse oben, offene Fragen unten.\n7. Nie Geheimnisse übernehmen.\n',
+      '## Steps\n\n1. Read the session from start to end.\n2. Collect decisions and open points.\n3. Write it all in five lines at most.\n4. Save it in the project.\n5. Copy numbers and names exactly.\n6. Decisions on top, open questions below.\n7. Never copy secrets.\n',
+    ),
+    [core],
+    [{ path: 'template.md', text: '# Summary\n' }],
+  );
+  const oldFile = { ...skillFiles(summary.id)[0], filename: 'notes.md', blob_id: textHash('# Notes\n') };
+  summary.props = {
+    ...(summary.props as SkillProps),
+    on_disk: false,
+    reviewed_version: {
+      version: 1,
+      hash: 'reviewed',
+      description: t('Fasst eine Sitzung zusammen. Nutzen, wenn jemand eine Zusammenfassung will.', 'Summarises a session. Use when someone wants a summary.'),
+      body: t(
+        '## Vorgehen\n\n1. Die Sitzung von Anfang bis Ende lesen.\n2. Beschlüsse und offene Punkte sammeln.\n3. Alles in höchstens zehn Zeilen schreiben.\n4. Im Projekt festhalten.\n5. Zahlen und Namen genau übernehmen.\n6. Die Liste der Beschlüsse oben, offene Fragen unten.\n',
+        '## Steps\n\n1. Read the session from start to end.\n2. Collect decisions and open points.\n3. Write it all in ten lines at most.\n4. Save it in the project.\n5. Copy numbers and names exactly.\n6. Decisions on top, open questions below.\n',
+      ),
+      files: [oldFile, { ...oldFile, id: id(), filename: 'template.md', blob_id: textHash('# Summary, old\n') }],
+      saved_at: now() - 3 * DAY,
+      saved_by: USER,
+      reviewed_at: now() - 3 * DAY,
+    },
+  } satisfies SkillProps;
+  summary.reviewed = false;
+  summary.created_by = 'actor-Claude Code';
+  summary.updated_by = 'actor-Claude Code';
 }
 
 function search(q: Args): SearchHit[] {
