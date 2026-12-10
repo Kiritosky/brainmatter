@@ -21,6 +21,7 @@ mod rows;
 mod search;
 mod semantic;
 mod skills;
+mod status;
 mod upkeep;
 mod writer;
 

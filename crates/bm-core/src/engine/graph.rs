@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use rusqlite::{Connection, params};
 
-use super::{analytics, edges, projects, rows};
+use super::{analytics, edges, projects, rows, status};
 
 /// A text column without copying it.
 fn text<'a>(r: &'a rusqlite::Row<'_>, i: usize) -> rusqlite::Result<&'a str> {
@@ -17,7 +17,7 @@ use crate::{
     ids::{NodeId, ProjectId},
     model::{
         EdgeOrigin, GraphEdge, GraphNode, GraphSnapshot, LayoutPosition, NodeBrief, PathStep,
-        ProjectBrief, ProjectOverview, Subgraph,
+        ProjectBrief, ProjectOverview, STATUS_KIND, Subgraph,
     },
 };
 
@@ -410,7 +410,8 @@ pub(crate) fn project_overview(conn: &Connection, id: &ProjectId) -> Result<Proj
         title: n.title.clone(),
         kind: n.kind.clone(),
     };
-    let recent = by_recency.iter().take(10).map(|n| brief(n)).collect();
+    let recent =
+        by_recency.iter().filter(|n| n.kind != STATUS_KIND).take(10).map(|n| brief(n)).collect();
 
     let mut kinds: HashMap<String, usize> = HashMap::new();
     for n in &snap.nodes {
@@ -434,5 +435,6 @@ pub(crate) fn project_overview(conn: &Connection, id: &ProjectId) -> Result<Proj
         kinds,
         tasks,
         unreviewed,
+        status: status::of_project(conn, id)?.map(status::to_status),
     })
 }

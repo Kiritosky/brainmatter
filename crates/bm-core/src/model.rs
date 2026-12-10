@@ -12,6 +12,8 @@ pub const WIKILINK_RELATION: &str = "mentions";
 pub const TEMPLATE_KIND: &str = "template";
 pub const DOC_KIND: &str = "doc";
 pub const SKILL_KIND: &str = "skill";
+/// Kind of a project's status entry; see [`ProjectStatus`].
+pub const STATUS_KIND: &str = "status";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -418,6 +420,17 @@ pub struct PathStep {
     pub via: Option<Edge>,
 }
 
+/// Where a project stands: the text of its status entry and what it was set at.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProjectStatus {
+    pub node: NodeBrief,
+    pub body: String,
+    /// What the status refers to, e.g. a commit.
+    pub reference: Option<String>,
+    pub updated_at: i64,
+    pub updated_by: ActorId,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProjectOverview {
     pub project: Project,
@@ -435,6 +448,7 @@ pub struct ProjectOverview {
     pub kinds: Vec<(String, usize)>,
     pub tasks: Vec<NodeBrief>,
     pub unreviewed: usize,
+    pub status: Option<ProjectStatus>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
