@@ -1704,7 +1704,6 @@ async fn brief_budget_edges_and_empty_topic() {
     let (t, _) =
         call(&c, "brief", json!({"project": "Atlas", "topic": "release", "max_tokens": 50})).await;
     assert!(t.contains("more did not fit in 200 tokens.") && tokens(&t) <= 200, "{t}");
-    println!("{t}");
     let topic = "{shown} ".repeat(300);
     let (t, _) =
         call(&c, "brief", json!({"project": "Atlas", "topic": topic, "max_tokens": 50})).await;
