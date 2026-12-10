@@ -278,6 +278,46 @@ pub struct SkillInfo {
     /// Otherwise they get a short pointer that loads it from the vault.
     pub on_disk: bool,
     pub updated_at: i64,
+    /// Of the current content (description, body, files); see [`crate::skills::skill_hash`].
+    pub hash: String,
+    /// Number of the current content among the skill's versions.
+    pub version: i64,
+    /// The last version the user reviewed, while the current content is unreviewed and differs.
+    pub approved: Option<SkillVersion>,
+    /// Set by [`SkillInfo::served`]: this is the approved version, a newer one waits for review.
+    pub pending: bool,
+}
+
+impl SkillInfo {
+    /// What connected tools get: while a change waits for review, the version the user approved.
+    pub fn served(mut self) -> SkillInfo {
+        if self.reviewed {
+            return self;
+        }
+        let Some(v) = self.approved.take() else { return self };
+        self.description = v.description;
+        self.body = v.body;
+        self.files = v.files;
+        self.hash = v.hash;
+        self.version = v.version;
+        self.reviewed = true;
+        self.pending = true;
+        self
+    }
+}
+
+/// One content a skill had; `reviewed_at` is set once the user looked at it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillVersion {
+    pub version: i64,
+    pub hash: String,
+    pub description: String,
+    pub body: String,
+    /// Includes files that were removed since, so the version stays readable.
+    pub files: Vec<Attachment>,
+    pub saved_at: i64,
+    pub saved_by: ActorId,
+    pub reviewed_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

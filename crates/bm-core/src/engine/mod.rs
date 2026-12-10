@@ -675,6 +675,12 @@ impl Engine {
         Ok((a, bytes))
     }
 
+    /// The content of an attachment, also one that was removed since (a skill's reviewed
+    /// version may still list it).
+    pub fn file_data(&self, a: &Attachment) -> Result<Vec<u8>> {
+        self.blob_store()?.get(&a.blob_id)
+    }
+
     pub fn delete_attachment(&self, ctx: &Ctx, id: &AttachmentId) -> Result<()> {
         let a = self.attachment(id)?;
         let summary = format!("Anhang „{}“ entfernt", a.filename);
@@ -1010,6 +1016,7 @@ impl Engine {
 
         let mut w = Writer::new(&tx, cs.clone(), ctx.actor.clone(), actor_is_ai, now);
         let out = f(&mut w)?;
+        skills::record_versions(&mut w)?;
         let (revisions, events) = w.finish();
 
         let committed = if revisions == 0 && is_new {

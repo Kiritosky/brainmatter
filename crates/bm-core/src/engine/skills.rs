@@ -4,14 +4,15 @@
 
 use std::collections::HashSet;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Map, Value, json};
 
 use super::{Engine, attachments, nodes, projects, rows, writer::Writer};
 use crate::{
     error::{CoreError, Result},
-    ids::{NodeId, ProjectId},
+    ids::{AttachmentId, NodeId, ProjectId},
     model::*,
+    skills::skill_hash,
     templates::slug,
 };
 
@@ -48,11 +49,64 @@ fn on_disk_of(node: &Node, has_files: bool) -> bool {
     props_of(node).get(ON_DISK).and_then(Value::as_bool).unwrap_or(has_files)
 }
 
+fn hash_of(description: &str, body: &str, files: &[Attachment]) -> String {
+    let pairs: Vec<(&str, &str)> =
+        files.iter().map(|a| (a.filename.as_str(), a.blob_id.as_str())).collect();
+    skill_hash(description, body, &pairs)
+}
+
+const VERSION_COLS: &str =
+    "version, hash, description, body, files, saved_at, saved_by, reviewed_at";
+
+fn version_from_row(conn: &Connection, r: &rusqlite::Row<'_>) -> Result<SkillVersion> {
+    let ids: Vec<AttachmentId> = serde_json::from_str(&r.get::<_, String>(4)?)?;
+    let mut files = Vec::new();
+    for id in ids {
+        files.extend(attachments::get(conn, &id)?);
+    }
+    Ok(SkillVersion {
+        version: r.get(0)?,
+        hash: r.get(1)?,
+        description: r.get(2)?,
+        body: r.get(3)?,
+        files,
+        saved_at: r.get(5)?,
+        saved_by: r.get(6)?,
+        reviewed_at: r.get(7)?,
+    })
+}
+
+/// The newest version, or the newest reviewed one.
+fn version_of(conn: &Connection, id: &NodeId, reviewed_only: bool) -> Result<Option<SkillVersion>> {
+    let filter = if reviewed_only { "AND reviewed_at IS NOT NULL" } else { "" };
+    let sql = format!(
+        "SELECT {VERSION_COLS} FROM skill_versions WHERE node_id = ?1 {filter}
+         ORDER BY version DESC LIMIT 1"
+    );
+    let mut stmt = conn.prepare_cached(&sql)?;
+    let mut found = stmt.query([id])?;
+    match found.next()? {
+        Some(r) => Ok(Some(version_from_row(conn, r)?)),
+        None => Ok(None),
+    }
+}
+
 fn info(conn: &Connection, node: Node) -> Result<SkillInfo> {
     let files = attachments::of_node(conn, &node.id)?;
+    let description = description_of(&node);
+    let live_hash = hash_of(&description, &node.body, &files);
+    let newest = version_of(conn, &node.id, false)?;
+    let (hash, version) = match &newest {
+        Some(v) => (v.hash.clone(), v.version),
+        None => (live_hash, 1),
+    };
+    let approved = match node.reviewed {
+        true => None,
+        false => version_of(conn, &node.id, true)?.filter(|v| v.hash != hash),
+    };
     Ok(SkillInfo {
         slug: slug(&node.title),
-        description: description_of(&node),
+        description,
         source: source_of(&node),
         on_disk: on_disk_of(&node, !files.is_empty()),
         files,
@@ -61,7 +115,65 @@ fn info(conn: &Connection, node: Node) -> Result<SkillInfo> {
         updated_at: node.updated_at,
         node: NodeBrief { id: node.id, title: node.title, kind: node.kind },
         body: node.body,
+        hash,
+        version,
+        approved,
+        pending: false,
     })
+}
+
+/// Called after every write: a skill whose content changed in it gets a new version, one
+/// per skill however many edits and files the write had. Saving the same content again
+/// only marks the version reviewed, when the user approved it.
+pub(super) fn record_versions(w: &mut Writer<'_>) -> Result<()> {
+    for id in w.upserted_nodes() {
+        let Some(node) = rows::node(w.conn, &id)? else { continue };
+        if node.kind != SKILL_KIND || node.deleted_at.is_some() {
+            continue;
+        }
+        let files = attachments::of_node(w.conn, &id)?;
+        let hash = hash_of(&description_of(&node), &node.body, &files);
+        let newest: Option<(i64, String, Option<i64>)> = w
+            .conn
+            .query_row(
+                "SELECT version, hash, reviewed_at FROM skill_versions
+                 WHERE node_id = ?1 ORDER BY version DESC LIMIT 1",
+                [&id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+        let reviewed_at = node.reviewed.then_some(w.now);
+        match newest {
+            Some((version, h, reviewed)) if h == hash => {
+                if reviewed_at.is_some() && reviewed.is_none() {
+                    w.conn.execute(
+                        "UPDATE skill_versions SET reviewed_at = ?3 WHERE node_id = ?1 AND version = ?2",
+                        params![id, version, reviewed_at],
+                    )?;
+                }
+            }
+            other => {
+                let ids: Vec<&AttachmentId> = files.iter().map(|a| &a.id).collect();
+                w.conn.execute(
+                    "INSERT INTO skill_versions
+                     (node_id, version, hash, description, body, files, saved_at, saved_by, reviewed_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                    params![
+                        id,
+                        other.map_or(1, |n| n.0 + 1),
+                        hash,
+                        description_of(&node),
+                        node.body,
+                        serde_json::to_string(&ids)?,
+                        w.now,
+                        w.actor,
+                        reviewed_at
+                    ],
+                )?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// All live skills, by title.
@@ -365,4 +477,45 @@ pub(super) fn store_files(engine: &Engine, files: &[(String, Vec<u8>)]) -> Resul
         out.push(StoredFile { path, mime, size: bytes.len() as i64, blob });
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        blobs::BlobStore,
+        vault::{KdfParams, Vault},
+    };
+
+    use super::*;
+
+    #[test]
+    fn erasing_a_skill_drops_its_versions() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vault, keys, _) = Vault::create(dir.path(), "pw", KdfParams::insecure_fast()).unwrap();
+        let blobs = BlobStore::new(dir.path().join("blobs"), &keys.blob_key());
+        let e = Engine::open(&vault.db_path(), &keys.db_key(), 2).unwrap().with_blobs(blobs);
+        let ctx = Ctx::new(e.ensure_actor(ActorKind::User, "Nutzer").unwrap().id);
+        let input = SkillInput {
+            id: None,
+            title: "PDF".into(),
+            description: "d".into(),
+            body: "b".into(),
+            projects: vec![],
+        };
+        let id = e.save_skill(&ctx, input).unwrap().node.id;
+        let count = |e: &Engine| -> i64 {
+            e.read(|c| {
+                Ok(c.query_row(
+                    "SELECT count(*) FROM skill_versions WHERE node_id = ?1",
+                    [&id],
+                    |r| r.get(0),
+                )?)
+            })
+            .unwrap()
+        };
+        assert_eq!(count(&e), 1);
+        e.delete_node(&ctx, &id).unwrap();
+        e.purge_node(&ctx, &id).unwrap();
+        assert_eq!(count(&e), 0);
+    }
 }
