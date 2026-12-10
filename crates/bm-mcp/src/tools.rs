@@ -1380,7 +1380,8 @@ const OVERVIEW_STATUS_CHARS: usize = 600;
 fn cut_status(text: &str, max: usize) -> String {
     let Some((end, _)) = text.char_indices().nth(max) else { return text.to_string() };
     let head = &text[..end];
-    let at = head.rfind('\n').or_else(|| head.rfind(' ')).unwrap_or(end);
+    let at =
+        [head.rfind('\n'), head.rfind(' ')].into_iter().flatten().find(|&i| i > 0).unwrap_or(end);
     format!("{}\n… `project_status` for the rest.", head[..at].trim_end())
 }
 
