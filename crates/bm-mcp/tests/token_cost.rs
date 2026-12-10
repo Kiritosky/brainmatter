@@ -33,7 +33,8 @@ const BODY: &str = "Dieser Eintrag beschreibt eine Entscheidung im Projekt. Wir 
 const BUDGETS: &[(&str, usize)] = &[
     // Raised from 3000 for the three skill tools, about 210 tokens. The other
     // descriptions were terse already; shortening them further would drop guidance.
-    ("all tool definitions", 3150),
+    // Raised from 3150 for the `hashes` argument of `list_skills` (measured 3171).
+    ("all tool definitions", 3180),
     // Raised from 350 so that every model is told to save what others will need.
     ("server instructions", 380),
     ("search (default)", 450),

@@ -1008,6 +1008,8 @@ fn sees_skill(cx: &ToolCx, s: &SkillInfo) -> bool {
 pub struct ListSkillsArgs {
     /// Only what applies in this project.
     pub project: Option<String>,
+    /// Also each skill's version hash, to compare with a local copy.
+    pub hashes: Option<bool>,
 }
 
 pub(crate) fn list_skills(cx: &ToolCx, a: ListSkillsArgs) -> Out {
@@ -1018,8 +1020,15 @@ pub(crate) fn list_skills(cx: &ToolCx, a: ListSkillsArgs) -> Out {
         .iter()
         .filter(|s| sees_skill(cx, s))
         .map(|s| {
+            let s = s.clone().served();
             let review = if s.reviewed { "" } else { " (not reviewed by the user)" };
-            format!("{} — {}{review}", s.slug, s.description)
+            let waits = if s.pending { " (a change waits for review)" } else { "" };
+            let hash = if a.hashes == Some(true) {
+                format!(" [{}]", &s.hash[..12])
+            } else {
+                String::new()
+            };
+            format!("{}{hash} — {}{review}{waits}", s.slug, s.description)
         })
         .collect();
     Ok(bullets("No skills yet.", "Skills:", &lines))
@@ -1040,13 +1049,19 @@ pub(crate) fn get_skill(cx: &ToolCx, a: GetSkillArgs) -> Out {
     let Some(s) = found else {
         return Err(fail(format!("No skill „{}“. `list_skills` lists them.", a.skill)));
     };
+    let s = s.clone().served();
     let mut out = format!(
-        "Skill **{}** ({})\n<entry-content>\n{}\n\n{}\n</entry-content>",
+        "Skill **{}** ({}, version {}, hash {})\n<entry-content>\n{}\n\n{}\n</entry-content>",
         s.slug,
         format::short(&s.node.id),
+        s.version,
+        &s.hash[..12],
         s.description,
         s.body
     );
+    if s.pending {
+        out.push_str("\n\nA newer version waits for the user's review; this is the reviewed one.");
+    }
     if !s.files.is_empty() {
         let _ = write!(
             out,
@@ -1095,6 +1110,15 @@ pub(crate) fn save_skill(cx: &ToolCx, a: SaveSkillArgs) -> Out {
         input.title = s.node.title.clone();
         input.projects = s.projects.iter().map(|p| p.id.clone()).collect();
         let saved = cx.engine.save_skill(&cx.ctx, input)?;
+        if let Some(m) = saved.approved.as_ref().filter(|_| !saved.reviewed) {
+            return Ok(format!(
+                "Saved version {} of **{}** ({}). Clients keep getting version {} until the user reviews it.",
+                saved.version,
+                saved.slug,
+                format::short(&saved.node.id),
+                m.version
+            ));
+        }
         return Ok(format!(
             "Updated the skill **{}** ({}).",
             saved.slug,
@@ -1125,8 +1149,14 @@ pub struct ReadAttachmentArgs {
 pub(crate) fn read_attachment(cx: &ToolCx, a: ReadAttachmentArgs) -> Out {
     let id = cx.entry_or_skill(&a.entry)?;
     let detail = cx.engine.node_detail(&id)?;
-    let Some(found) = detail.attachments.iter().find(|x| x.filename == a.file) else {
-        let names: Vec<_> = detail.attachments.iter().map(|x| x.filename.as_str()).collect();
+    // A skill's files are the reviewed version's, even if a pending one dropped them.
+    let files = if detail.node.kind == SKILL_KIND {
+        cx.engine.skill(&id)?.served().files
+    } else {
+        detail.attachments.clone()
+    };
+    let Some(found) = files.iter().find(|x| x.filename == a.file) else {
+        let names: Vec<_> = files.iter().map(|x| x.filename.as_str()).collect();
         return Err(fail(format!(
             "„{}“ has no attachment „{}“. It has: {}",
             detail.node.title,
@@ -1134,7 +1164,7 @@ pub(crate) fn read_attachment(cx: &ToolCx, a: ReadAttachmentArgs) -> Out {
             if names.is_empty() { "none".to_string() } else { names.join(", ") }
         )));
     };
-    let (_, bytes) = cx.engine.attachment_data(&found.id)?;
+    let bytes = cx.engine.file_data(found)?;
     let Ok(text) = String::from_utf8(bytes) else {
         return Err(fail(format!(
             "„{}“ is a binary file ({}), which cannot be read as text.",
