@@ -2,7 +2,7 @@
 
 Dieser Text erscheint in der App und auf GitHub. Ein Release ohne Eintrag für seine Version schlägt fehl. Die englische Fassung steht in [CHANGELOG.en.md](CHANGELOG.en.md).
 
-## 1.6.0 · unreleased
+## 1.6.0 · 2026-12-10
 
 Projekte haben jetzt einen Stand, eine KI holt sich das Wichtigste zu einem Thema in Kurzform, und eine Änderung der KI an einem geprüften Skill nimmt ihn deinen Clients nicht mehr weg.
 
