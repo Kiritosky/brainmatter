@@ -1413,14 +1413,20 @@ pub(crate) fn brief(cx: &ToolCx, a: BriefArgs) -> Out {
                 .ok()
         })
     };
+    // Long names are cut so the header alone can never exceed the smallest budget.
+    let cut = |s: &str| match s.char_indices().nth(80) {
+        Some((i, _)) => format!("{}…", &s[..i]),
+        None => s.to_string(),
+    };
     let mut found = Vec::new();
+    // Scoped clients are filtered after the 40-hit search, so they may get fewer items.
     for it in cx.engine.brief(&id, &a.topic, vector, bm_core::time::now_ms())? {
         if cx.visible(&it.node.id)? {
             found.push(it);
         }
     }
     if found.is_empty() {
-        return Ok(format!("Nothing known about „{}“ in {} yet.", a.topic, a.project));
+        return Ok(format!("Nothing known about „{}“ in {} yet.", cut(&a.topic), cut(&a.project)));
     }
     let lines: Vec<String> = found
         .iter()
@@ -1435,13 +1441,11 @@ pub(crate) fn brief(cx: &ToolCx, a: BriefArgs) -> Out {
             )
         })
         .collect();
-    let header = format!(
-        "Brief on „{}“ in {}: {{shown}} of {}. `get` an id for details.",
-        a.topic,
-        a.project,
-        lines.len()
-    );
-    Ok(format::render_brief(&header, &lines, max_tokens))
+    let (topic, project, total) = (cut(&a.topic), cut(&a.project), lines.len());
+    let header = |shown: usize| {
+        format!("Brief on „{topic}“ in {project}: {shown} of {total}. `get` an id for details.")
+    };
+    Ok(format::render_brief(header, &lines, max_tokens))
 }
 
 pub(crate) fn project_status(cx: &ToolCx, a: ProjectStatusArgs) -> Out {
