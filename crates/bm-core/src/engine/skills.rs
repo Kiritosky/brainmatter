@@ -113,9 +113,9 @@ fn info(conn: &Connection, node: Node) -> Result<SkillInfo> {
     let approved = match node.reviewed {
         true => None,
         // A version with a lost file would be served incomplete: better none.
-        false => version_of(conn, &node.id, true)?
-            .filter(|(v, complete)| *complete && v.hash != hash)
-            .map(|(v, _)| v),
+        false => {
+            version_of(conn, &node.id, true)?.filter(|(_, complete)| *complete).map(|(v, _)| v)
+        }
     };
     Ok(SkillInfo {
         slug: slug(&node.title),

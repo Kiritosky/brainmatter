@@ -654,6 +654,40 @@ mod tests {
     }
 
     #[test]
+    fn a_pending_skill_keeps_the_reviewed_text_and_files_in_the_menu() {
+        let f = setup();
+        let id = f.skill("PDF", vec![]);
+        f.attach(&id, "scripts/fill.py", "print(1)");
+        f.engine.set_skill_on_disk(&f.user, &id, true).unwrap();
+        // The user's own changes are reviewed; the AI's wait for approval.
+        let seen = bm_core::model::NodePatch { reviewed: Some(true), ..Default::default() };
+        f.engine.update_node(&f.user, &id, seen).unwrap();
+        f.connect(Target::Codex, &[Scope::Read], &[]);
+        f.sync();
+        let folder = f.dir(Target::Codex).join(named("skill-pdf"));
+        assert_eq!(read(&folder.join("scripts/fill.py")), "print(1)");
+
+        let ai = Ctx::new(f.engine.ensure_actor(ActorKind::Ai, "KI").unwrap().id);
+        let edit = SkillInput {
+            id: Some(id.clone()),
+            title: "PDF".into(),
+            description: "Use for PDF".into(),
+            body: "AI steps".into(),
+            projects: vec![],
+        };
+        f.engine.save_skill(&ai, edit).unwrap();
+        let file = f.engine.skill(&id).unwrap().files[0].id.clone();
+        f.engine.delete_attachment(&ai, &file).unwrap();
+        f.engine.add_attachment(&ai, &id, "scripts/fill.py", None, b"print(2)").unwrap();
+        assert!(!f.engine.skill(&id).unwrap().reviewed);
+        f.sync();
+
+        let text = read(&folder.join("SKILL.md"));
+        assert!(text.contains("Steps for PDF") && !text.contains("AI steps"), "{text}");
+        assert_eq!(read(&folder.join("scripts/fill.py")), "print(1)");
+    }
+
+    #[test]
     fn cursor_reads_the_folder_of_claude_code_and_gets_no_second_copy() {
         let f = setup();
         let work = f

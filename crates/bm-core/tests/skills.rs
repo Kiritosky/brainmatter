@@ -550,3 +550,22 @@ fn undoing_an_approval_makes_the_version_unreviewed_again() {
     let s = resave(&f, &ai, &s, "v3");
     assert_eq!(s.approved.unwrap().body, "v1", "v2 was never approved");
 }
+
+#[test]
+fn ai_tag_change_keeps_serving_the_reviewed_skill() {
+    let f = setup();
+    let input = SkillInput {
+        id: None,
+        title: "PDF".into(),
+        description: "Formulare".into(),
+        body: "v1".into(),
+        projects: vec![],
+    };
+    let s = f.e.save_skill(&f.user, input).unwrap();
+    let ai = ai_ctx(&f);
+    let patch = NodePatch { tags_add: vec!["neu".into()], ..Default::default() };
+    f.e.update_node(&ai, &s.node.id, patch).unwrap();
+    let served = f.e.skill(&s.node.id).unwrap().served();
+    assert!(served.reviewed && served.pending);
+    assert_eq!(served.body, "v1");
+}
