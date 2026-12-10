@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { hunks, lineDiff } from './linediff';
+import { fileChanges, hunks, lineDiff } from './linediff';
 
 const l = (s: string) => ({ op: s[0], text: s.slice(1) });
 
@@ -12,6 +12,9 @@ describe('lineDiff', () => {
   });
   test('empty before has only additions', () => {
     expect(lineDiff('', 'a\nb')).toEqual(['+a', '+b'].map(l));
+  });
+  test('a final newline is not a line', () => {
+    expect(lineDiff('a\n', 'a\nb\n')).toEqual([' a', '+b'].map(l));
   });
   test('huge input falls back to all removed, then all added', () => {
     const big = Array.from({ length: 2001 }, (_, i) => `l${i}`).join('\n');
@@ -33,5 +36,22 @@ describe('hunks', () => {
   });
   test('no change shows nothing', () => {
     expect(hunks(lineDiff('a\nb', 'a\nb'), 2)).toEqual([]);
+  });
+});
+
+describe('fileChanges', () => {
+  const f = (filename: string, blob_id: string) => ({ filename, blob_id });
+  test('added, removed and changed by blob, per path', () => {
+    expect(fileChanges([f('a', '1'), f('b', '1'), f('c', '1')], [f('b', '1'), f('c', '2'), f('d', '1')])).toEqual([
+      { op: '+', path: 'd' },
+      { op: '-', path: 'a' },
+      { op: '~', path: 'c' },
+    ]);
+  });
+  test('same files give nothing', () => {
+    expect(fileChanges([f('a', '1')], [f('a', '1')])).toEqual([]);
+  });
+  test('nothing on either side', () => {
+    expect(fileChanges([], [])).toEqual([]);
   });
 });
