@@ -58,26 +58,36 @@ fn hash_of(description: &str, body: &str, files: &[Attachment]) -> String {
 const VERSION_COLS: &str =
     "version, hash, description, body, files, saved_at, saved_by, reviewed_at";
 
-fn version_from_row(conn: &Connection, r: &rusqlite::Row<'_>) -> Result<SkillVersion> {
+/// The version, and whether all its files could be loaded.
+fn version_from_row(conn: &Connection, r: &rusqlite::Row<'_>) -> Result<(SkillVersion, bool)> {
     let ids: Vec<AttachmentId> = serde_json::from_str(&r.get::<_, String>(4)?)?;
     let mut files = Vec::new();
     for id in ids {
         files.extend(attachments::get(conn, &id)?);
     }
-    Ok(SkillVersion {
-        version: r.get(0)?,
-        hash: r.get(1)?,
-        description: r.get(2)?,
-        body: r.get(3)?,
-        files,
-        saved_at: r.get(5)?,
-        saved_by: r.get(6)?,
-        reviewed_at: r.get(7)?,
-    })
+    let complete =
+        files.len() == serde_json::from_str::<Vec<String>>(&r.get::<_, String>(4)?)?.len();
+    Ok((
+        SkillVersion {
+            version: r.get(0)?,
+            hash: r.get(1)?,
+            description: r.get(2)?,
+            body: r.get(3)?,
+            files,
+            saved_at: r.get(5)?,
+            saved_by: r.get(6)?,
+            reviewed_at: r.get(7)?,
+        },
+        complete,
+    ))
 }
 
 /// The newest version, or the newest reviewed one.
-fn version_of(conn: &Connection, id: &NodeId, reviewed_only: bool) -> Result<Option<SkillVersion>> {
+fn version_of(
+    conn: &Connection,
+    id: &NodeId,
+    reviewed_only: bool,
+) -> Result<Option<(SkillVersion, bool)>> {
     let filter = if reviewed_only { "AND reviewed_at IS NOT NULL" } else { "" };
     let sql = format!(
         "SELECT {VERSION_COLS} FROM skill_versions WHERE node_id = ?1 {filter}
@@ -97,12 +107,15 @@ fn info(conn: &Connection, node: Node) -> Result<SkillInfo> {
     let live_hash = hash_of(&description, &node.body, &files);
     let newest = version_of(conn, &node.id, false)?;
     let (hash, version) = match &newest {
-        Some(v) => (v.hash.clone(), v.version),
+        Some((v, _)) => (v.hash.clone(), v.version),
         None => (live_hash, 1),
     };
     let approved = match node.reviewed {
         true => None,
-        false => version_of(conn, &node.id, true)?.filter(|v| v.hash != hash),
+        // A version with a lost file would be served incomplete: better none.
+        false => version_of(conn, &node.id, true)?
+            .filter(|(v, complete)| *complete && v.hash != hash)
+            .map(|(v, _)| v),
     };
     Ok(SkillInfo {
         slug: slug(&node.title),
@@ -145,7 +158,9 @@ pub(super) fn record_versions(w: &mut Writer<'_>) -> Result<()> {
         let reviewed_at = node.reviewed.then_some(w.now);
         match newest {
             Some((version, h, reviewed)) if h == hash => {
-                if reviewed_at.is_some() && reviewed.is_none() {
+                // The user's undo of an approval takes the review back (an AI cannot).
+                let unreview = !node.reviewed && !w.actor_is_ai && reviewed.is_some();
+                if (reviewed_at.is_some() && reviewed.is_none()) || unreview {
                     w.conn.execute(
                         "UPDATE skill_versions SET reviewed_at = ?3 WHERE node_id = ?1 AND version = ?2",
                         params![id, version, reviewed_at],
