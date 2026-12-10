@@ -703,7 +703,7 @@ impl ServerHandler for BrainmatterMcp {
                     let skill = match (&template, request.name.strip_prefix(SKILL_PROMPT)) {
                         (None, Some(name)) => {
                             let found = engine.skills(None).map_err(|e| e.to_string())?;
-                            found.into_iter().find(|s| {
+                            found.into_iter().map(SkillInfo::served).find(|s| {
                                 s.slug == name
                                     && s.reviewed
                                     && tools::skill_in_scope(scope.as_ref(), s)

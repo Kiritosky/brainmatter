@@ -113,7 +113,7 @@ impl SkillMenus {
                 );
                 continue;
             }
-            let load = |a: &Attachment| engine.attachment_data(&a.id).map(|(_, bytes)| bytes);
+            let load = |a: &Attachment| engine.file_data(a);
             if let Err(e) = converge(dir, &items, &load, &mut state) {
                 tracing::warn!("skill menu in {}: {}", local.tilde(dir), e.kind());
             }

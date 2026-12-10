@@ -86,6 +86,7 @@ fn vault_offers(engine: &Engine, client: &Client) -> Result<Vec<Offer>, CoreErro
         .map(Offer::Template)
         .collect();
     for skill in engine.skills(None)? {
+        let skill = skill.served();
         let name = format!("{SKILL_PROMPT}{}", skill.slug);
         let fits = skill.reviewed
             && !skill.slug.is_empty()
