@@ -193,6 +193,17 @@ impl BrainmatterMcp {
         self.run(&parts, "project_status", Scope::Read, args, tools::project_status).await
     }
 
+    #[tool(
+        description = "A compact digest of what is known about a topic in a project: decisions, conventions, tasks, findings, best first, within a token budget."
+    )]
+    async fn brief(
+        &self,
+        Extension(parts): Extension<Parts>,
+        Parameters(args): Parameters<tools::BriefArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(&parts, "brief", Scope::Read, args, tools::brief).await
+    }
+
     #[tool(description = "Create a project, or a subproject under `parent`.")]
     async fn create_project(
         &self,

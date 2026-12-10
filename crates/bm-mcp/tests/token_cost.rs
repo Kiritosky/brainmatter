@@ -35,7 +35,8 @@ const BUDGETS: &[(&str, usize)] = &[
     // descriptions were terse already; shortening them further would drop guidance.
     // Raised from 3150 for the `hashes` argument of `list_skills` (measured 3171).
     // Raised from 3180 for `project_status` (measured 3284).
-    ("all tool definitions", 3290),
+    // Raised from 3290 for `brief` (measured 3395).
+    ("all tool definitions", 3400),
     // Raised from 350 so that every model is told to save what others will need.
     ("server instructions", 380),
     ("search (default)", 450),

@@ -7,6 +7,7 @@
 
 mod analytics;
 mod attachments;
+mod brief;
 mod docs;
 mod edges;
 mod export;

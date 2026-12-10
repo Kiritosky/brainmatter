@@ -693,3 +693,12 @@ pub struct RevertReport {
     pub change_set: ChangeSetId,
     pub restored: usize,
 }
+
+/// One entry of a `brief`: what to show of it, and how it ranked.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BriefItem {
+    pub node: NodeBrief,
+    pub excerpt: String,
+    pub updated_at: i64,
+    pub score: f64,
+}
