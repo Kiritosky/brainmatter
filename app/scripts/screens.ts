@@ -703,6 +703,13 @@ try {
   if (!(await skillNamed('Fehler eingrenzen'))?.reviewed) errors.push('reviewing a skill did not stick');
   await skillPanel.getByLabel('Schließen').click();
 
+  // An AI changed a reviewed skill: the panel shows what changed since the reviewed version.
+  await page.getByText('Sitzung zusammenfassen', { exact: true }).click();
+  await skillPanel.getByRole('button', { name: 'Übernehmen' }).waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, '64-skill-diff');
+  await skillPanel.getByLabel('Schließen').click();
+
   // A new one needs a name and a description, and a name of its own.
   await page.getByRole('button', { name: 'Neuer Skill' }).click();
   const newSkill = page.getByRole('complementary', { name: 'Neuer Skill' });
@@ -918,6 +925,14 @@ try {
   await page.getByRole('complementary', { name: 'Skill', exact: true }).getByRole('button', { name: 'references/beispiel.md', exact: true }).waitFor();
   await page.waitForTimeout(400);
   await shot(page, '36c-light-skill');
+  await page.getByLabel('Schließen').first().click();
+  await page.getByText('Sitzung zusammenfassen', { exact: true }).click();
+  const lightSkill = page.getByRole('complementary', { name: 'Skill', exact: true });
+  await lightSkill.getByRole('button', { name: 'Übernehmen' }).waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, '36d-light-skill-diff');
+  await lightSkill.getByRole('button', { name: 'Übernehmen' }).click();
+  await lightSkill.getByRole('button', { name: 'Übernehmen' }).waitFor({ state: 'detached' });
   await page.getByLabel('Schließen').first().click();
   await page.getByRole('radio', { name: 'Vorlagen' }).click();
   await sidebar.getByRole('button', { name: 'Bibliothek' }).click();
@@ -1594,6 +1609,14 @@ try {
     const skill = page.getByRole('complementary', { name: 'Skill', exact: true });
     await skill.getByRole('button', { name: 'unreviewed' }).waitFor();
     await german('skill');
+    await skill.getByLabel('Close').click();
+    await page.getByText('Summarising a session', { exact: true }).click();
+    await skill.getByRole('button', { name: 'Approve' }).waitFor();
+    await page.waitForTimeout(400);
+    await german('skill diff');
+    await shot(page, '92-english-skill-diff');
+    await skill.getByRole('button', { name: 'Approve' }).click();
+    await skill.getByRole('button', { name: 'Approve' }).waitFor({ state: 'detached' });
     await skill.getByLabel('Close').click();
     await page.getByRole('button', { name: 'New skill' }).click();
     await page.getByRole('complementary', { name: 'New skill' }).getByText('An AI picks the skill by this text.').waitFor();

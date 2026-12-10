@@ -201,6 +201,25 @@ export interface SkillInfo {
   /** Written into the skill folders of connected tools as it is, files and all. */
   on_disk: boolean;
   updated_at: number;
+  /** Of what the skill holds now: description, body and file paths. */
+  hash: string;
+  version: number;
+  /** The last reviewed version, while the content now is unreviewed and differs from it. */
+  approved: SkillVersion | null;
+  /** Always false from the app. */
+  pending: boolean;
+}
+
+/** One content a skill had. */
+export interface SkillVersion {
+  version: number;
+  hash: string;
+  description: string;
+  body: string;
+  files: Attachment[];
+  saved_at: number;
+  saved_by: string;
+  reviewed_at: number | null;
 }
 
 /** Creates a skill when `id` is null. `projects` replaces the skill's projects. */
@@ -248,6 +267,7 @@ export interface Attachment {
   filename: string;
   mime: string;
   size: number;
+  blob_id: string;
   created_at: number;
   created_by: Id;
 }
