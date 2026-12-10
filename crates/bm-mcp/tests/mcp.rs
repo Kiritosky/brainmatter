@@ -1684,3 +1684,33 @@ async fn brief_tool_cites_ids() {
     c.cancel().await.unwrap();
     s.shutdown.cancel();
 }
+
+#[tokio::test]
+async fn brief_budget_edges_and_empty_topic() {
+    let s = start().await;
+    let user = Ctx::new(s.engine.ensure_actor(ActorKind::User, "Lasse").unwrap().id);
+    s.engine
+        .create_project(&user, NewProject { name: "Atlas".into(), ..Default::default() })
+        .unwrap();
+    let (_, token) = s.registry.create("Claude", &[Scope::Read, Scope::Write], &[]).unwrap();
+    let c = connect(&s.url, &token).await;
+    let long = "Ship the release on friday. ".repeat(10);
+    let entries: Vec<_> = (1..=40)
+        .map(|i| json!({"title": format!("Entry {i}"), "body": long, "projects": ["Atlas"]}))
+        .collect();
+    let (_, err) = call(&c, "capture", json!({"entries": entries})).await;
+    assert!(!err);
+    let tokens = |t: &str| t.chars().count().div_ceil(4);
+    let (t, _) =
+        call(&c, "brief", json!({"project": "Atlas", "topic": "release", "max_tokens": 50})).await;
+    assert!(t.contains("more did not fit in 200 tokens.") && tokens(&t) <= 200, "{t}");
+    println!("{t}");
+    let topic = "{shown} ".repeat(300);
+    let (t, _) =
+        call(&c, "brief", json!({"project": "Atlas", "topic": topic, "max_tokens": 50})).await;
+    assert!(tokens(&t) <= 200 && t.contains("{shown}"), "{}", tokens(&t));
+    let (t, err) = call(&c, "brief", json!({"project": "Atlas", "topic": ""})).await;
+    assert!(!err && t.contains("Entry 40"), "{t}");
+    c.cancel().await.unwrap();
+    s.shutdown.cancel();
+}

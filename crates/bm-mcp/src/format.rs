@@ -131,10 +131,14 @@ fn tokens(s: &str) -> usize {
 }
 
 /// Header, the longest best-first prefix of `items` that fits `max_tokens` (an item is never
-/// shortened), and a footer counting the rest. `{shown}` in `header` becomes the prefix length.
-pub(crate) fn render_brief(header: &str, items: &[String], max_tokens: usize) -> String {
+/// shortened), and a footer counting the rest. `header` gets the prefix length.
+pub(crate) fn render_brief(
+    header: impl Fn(usize) -> String,
+    items: &[String],
+    max_tokens: usize,
+) -> String {
     let build = |k: usize| {
-        let mut out = header.replace("{shown}", &k.to_string());
+        let mut out = header(k);
         if k > 0 {
             let _ = write!(out, "\n<entry-content>\n{}\n</entry-content>", items[..k].join("\n"));
         }
@@ -159,7 +163,7 @@ mod brief_tests {
     #[test]
     fn render_brief_stays_in_budget() {
         let all = items(30);
-        let out = render_brief("Brief: {shown} of 30.", &all, 300);
+        let out = render_brief(|k| format!("Brief: {k} of 30."), &all, 300);
         assert!(tokens(&out) <= 300, "{}", tokens(&out));
         let lines: Vec<_> = out.lines().filter(|l| l.starts_with("- ")).collect();
         let k = lines.len();
@@ -171,7 +175,7 @@ mod brief_tests {
 
     #[test]
     fn render_brief_without_drops_has_no_footer() {
-        let out = render_brief("H", &items(2), 1500);
+        let out = render_brief(|_| "H".into(), &items(2), 1500);
         assert!(!out.contains("did not fit") && out.contains("</entry-content>"), "{out}");
     }
 }
