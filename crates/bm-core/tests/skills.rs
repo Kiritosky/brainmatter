@@ -466,6 +466,8 @@ fn approving_serves_the_new_version() {
     assert!(!served.pending && served.reviewed);
     let count = f.e.skill(&served.node.id).unwrap().version;
     assert_eq!(count, 2);
+    let s = resave(&f, &ai_ctx(&f), &served, "v3");
+    assert_eq!(s.approved.unwrap().body, "v2", "the approval is recorded on the version");
 }
 
 #[test]
@@ -497,6 +499,7 @@ fn same_content_makes_no_new_version() {
     let s = f.skill("PDF", "Formulare", &[]);
     let s = resave(&f, &f.user, &s, "gleich");
     let s = resave(&f, &f.user, &s, "gleich");
+    // The fixture's create is version 1.
     assert_eq!(s.version, 2, "create plus the first body change");
     assert_eq!(s.hash, bm_core::skills::skill_hash("Formulare", "gleich", &[]));
     let again = resave(&f, &f.user, &s, "gleich");
@@ -535,4 +538,15 @@ fn revert_of_an_ai_edit_needs_no_review() {
     assert!(s.reviewed);
     assert!(s.approved.is_none());
     assert_eq!(s.body, "v1");
+}
+
+#[test]
+fn undoing_an_approval_makes_the_version_unreviewed_again() {
+    let (f, ai, s) = pending();
+    approve(&f, &s.node.id);
+    f.undo_last();
+    let s = f.e.skill(&s.node.id).unwrap();
+    assert!(!s.reviewed);
+    let s = resave(&f, &ai, &s, "v3");
+    assert_eq!(s.approved.unwrap().body, "v1", "v2 was never approved");
 }
