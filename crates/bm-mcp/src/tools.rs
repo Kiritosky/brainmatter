@@ -13,15 +13,15 @@ use bm_core::{
     ids::{ChangeSetId, NodeId, ProjectId},
     model::{
         BodyEdit, Capture, CaptureLink, CaptureNode, Ctx, DOC_KIND, NewEdge, NewNode, NewProject,
-        NodeBrief, NodePatch, ProjectBrief, SKILL_KIND, SearchQuery, SkillInfo, SkillInput,
-        TEMPLATE_KIND, TemplateInfo,
+        NodeBrief, NodePatch, ProjectBrief, ProjectStatus, SKILL_KIND, SearchQuery, SkillInfo,
+        SkillInput, TEMPLATE_KIND, TemplateInfo,
     },
     semantic::Embedder,
 };
 use rmcp::schemars::{self, JsonSchema};
 use serde::Deserialize;
 
-use crate::{Client, Hub, format};
+use crate::{Client, Hub, Scope, format};
 
 pub(crate) struct ToolCx {
     pub engine: Arc<Engine>,
@@ -1355,6 +1355,69 @@ pub struct ProjectArgs {
     pub project: String,
 }
 
+pub(crate) fn refusal(scope: Scope) -> String {
+    let scope = format!("{scope:?}").to_lowercase();
+    format!(
+        "This token may not {scope}. The user can grant it in Brainmatter → Settings → AI clients."
+    )
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ProjectStatusArgs {
+    /// Project.
+    pub project: String,
+    /// New status in Markdown. Replaces the old one.
+    pub status: Option<String>,
+    /// Commit, version or other reference.
+    #[serde(rename = "ref")]
+    pub reference: Option<String>,
+}
+
+/// `{head} · updated … by … · ref … · #id`, then the status text.
+fn status_block(cx: &ToolCx, head: &str, s: &ProjectStatus) -> String {
+    let mut out = format!(
+        "{head} · updated {} by {}",
+        format::time(s.updated_at),
+        cx.actor_name(&s.updated_by)
+    );
+    if let Some(r) = &s.reference {
+        let _ = write!(out, " · ref {r}");
+    }
+    let _ = write!(
+        out,
+        " · {}\n<entry-content>\n{}\n</entry-content>",
+        format::short(&s.node.id),
+        s.body.trim_end()
+    );
+    out
+}
+
+pub(crate) fn project_status(cx: &ToolCx, a: ProjectStatusArgs) -> Out {
+    let id = cx.project(&a.project)?;
+    if let Some(text) = a.status {
+        if !cx.client.can(Scope::Write) {
+            return Err(ToolError::Message(refusal(Scope::Write)));
+        }
+        let s = cx.engine.set_project_status(&cx.ctx, &id, text, a.reference)?;
+        return Ok(format!(
+            "Replaced the status of {} ({}).",
+            a.project,
+            format::short(&s.node.id)
+        ));
+    }
+    // The overview carries the path and the status.
+    let o = cx.engine.project_overview(&id)?;
+    let Some(s) = o.status else {
+        return Ok(format!(
+            "No status for {} yet. Set one with `project_status` and `status`.",
+            o.project.name
+        ));
+    };
+    let mut path: Vec<_> = o.path.iter().map(|p| p.name.as_str()).collect();
+    path.push(&o.project.name);
+    Ok(status_block(cx, &format!("Status of {}", path.join(" › ")), &s))
+}
+
 pub(crate) fn project_overview(cx: &ToolCx, a: ProjectArgs) -> Out {
     let id = cx.project(&a.project)?;
     let o = cx.engine.project_overview(&id)?;
@@ -1370,6 +1433,9 @@ pub(crate) fn project_overview(cx: &ToolCx, a: ProjectArgs) -> Out {
         let _ = write!(out, " · {} unreviewed", o.unreviewed);
     }
     out.push('\n');
+    if let Some(s) = &o.status {
+        let _ = writeln!(out, "\n{}", status_block(cx, "Status", s));
+    }
     if !o.project.description.trim().is_empty() {
         let _ = writeln!(out, "\n{}", o.project.description.trim());
     }
