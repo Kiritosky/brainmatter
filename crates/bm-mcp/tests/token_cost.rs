@@ -43,7 +43,8 @@ const BUDGETS: &[(&str, usize)] = &[
     // and the hint that a skill's hash shows when it changed (measured 438).
     ("server instructions", 440),
     ("search (default)", 450),
-    ("project_overview", 450),
+    // Raised from 450 for the status, shown up to 600 characters (measured 593 with a 3000-character status).
+    ("project_overview", 600),
     ("recent_changes (default)", 400),
     ("capture, response for one entry", 40),
 ];
@@ -132,6 +133,9 @@ async fn the_interface_stays_within_its_budget() {
     report.push(("get one entry", tokens(&get)));
     let explore = call(&c, "explore", json!({"entry": "Entscheidung 150"})).await;
     report.push(("explore (default)", tokens(&explore)));
+    // A long status must not blow the overview budget.
+    let status = "Der Stand des Projekts, ausführlich beschrieben.\n".repeat(60);
+    call(&c, "project_status", json!({"project": "Projekt", "status": status})).await;
     let overview = call(&c, "project_overview", json!({"project": "Projekt"})).await;
     report.push(("project_overview", tokens(&overview)));
     let recent = call(&c, "recent_changes", json!({})).await;

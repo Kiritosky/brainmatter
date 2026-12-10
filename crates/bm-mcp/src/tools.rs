@@ -1373,8 +1373,19 @@ pub struct ProjectStatusArgs {
     pub reference: Option<String>,
 }
 
-/// `{head} · updated … by … · ref … · #id`, then the status text.
-fn status_block(cx: &ToolCx, head: &str, s: &ProjectStatus) -> String {
+/// Longest status text the overview shows.
+const OVERVIEW_STATUS_CHARS: usize = 600;
+
+/// `text` cut to `max` characters at the last line break (else the last space), with a pointer to the rest.
+fn cut_status(text: &str, max: usize) -> String {
+    let Some((end, _)) = text.char_indices().nth(max) else { return text.to_string() };
+    let head = &text[..end];
+    let at = head.rfind('\n').or_else(|| head.rfind(' ')).unwrap_or(end);
+    format!("{}\n… `project_status` for the rest.", head[..at].trim_end())
+}
+
+/// `{head} · updated … by … · ref … · #id`, then the status text, cut to `max` characters.
+fn status_block(cx: &ToolCx, head: &str, s: &ProjectStatus, max: usize) -> String {
     let mut out = format!(
         "{head} · updated {} by {}",
         format::time(s.updated_at),
@@ -1387,7 +1398,7 @@ fn status_block(cx: &ToolCx, head: &str, s: &ProjectStatus) -> String {
         out,
         " · {}\n<entry-content>\n{}\n</entry-content>",
         format::short(&s.node.id),
-        s.body.trim_end()
+        cut_status(s.body.trim_end(), max)
     );
     out
 }
@@ -1406,6 +1417,12 @@ pub struct BriefArgs {
 pub(crate) fn brief(cx: &ToolCx, a: BriefArgs) -> Out {
     let id = cx.project(&a.project)?;
     let max_tokens = a.max_tokens.unwrap_or(1500).clamp(200, 8000);
+    let name = cx
+        .engine
+        .projects()?
+        .into_iter()
+        .find(|p| p.project.id == id)
+        .map_or_else(|| a.project.clone(), |p| p.project.name);
     let vector = || {
         cx.embedder.as_ref().and_then(|e| {
             e.embed_query(&a.topic)
@@ -1426,7 +1443,7 @@ pub(crate) fn brief(cx: &ToolCx, a: BriefArgs) -> Out {
         }
     }
     if found.is_empty() {
-        return Ok(format!("Nothing known about „{}“ in {} yet.", cut(&a.topic), cut(&a.project)));
+        return Ok(format!("Nothing known about „{}“ in {} yet.", cut(&a.topic), cut(&name)));
     }
     let lines: Vec<String> = found
         .iter()
@@ -1441,7 +1458,7 @@ pub(crate) fn brief(cx: &ToolCx, a: BriefArgs) -> Out {
             )
         })
         .collect();
-    let (topic, project, total) = (cut(&a.topic), cut(&a.project), lines.len());
+    let (topic, project, total) = (cut(&a.topic), cut(&name), lines.len());
     let header = |shown: usize| {
         format!("Brief on „{topic}“ in {project}: {shown} of {total}. `get` an id for details.")
     };
@@ -1476,7 +1493,7 @@ pub(crate) fn project_status(cx: &ToolCx, a: ProjectStatusArgs) -> Out {
             path.last().copied().unwrap_or(&a.project)
         ));
     };
-    Ok(status_block(cx, &format!("Status of {}", path.join(" › ")), &s))
+    Ok(status_block(cx, &format!("Status of {}", path.join(" › ")), &s, usize::MAX))
 }
 
 pub(crate) fn project_overview(cx: &ToolCx, a: ProjectArgs) -> Out {
@@ -1495,7 +1512,7 @@ pub(crate) fn project_overview(cx: &ToolCx, a: ProjectArgs) -> Out {
     }
     out.push('\n');
     if let Some(s) = &o.status {
-        let _ = writeln!(out, "\n{}", status_block(cx, "Status", s));
+        let _ = writeln!(out, "\n{}", status_block(cx, "Status", s, OVERVIEW_STATUS_CHARS));
     }
     if !o.project.description.trim().is_empty() {
         let _ = writeln!(out, "\n{}", o.project.description.trim());

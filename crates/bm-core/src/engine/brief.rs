@@ -1,7 +1,12 @@
 //! `brief`: the entries of a project that matter most for a topic, without an LLM.
 
 use super::{Engine, rows};
-use crate::{brief::excerpt, error::Result, ids::ProjectId, model::*};
+use crate::{
+    brief::excerpt,
+    error::{CoreError, Result},
+    ids::ProjectId,
+    model::*,
+};
 
 const DAY_MS: f64 = 86_400_000.0;
 
@@ -35,7 +40,12 @@ impl Engine {
                 if [TEMPLATE_KIND, SKILL_KIND, STATUS_KIND].contains(&h.node.kind.as_str()) {
                     continue;
                 }
-                let n = rows::live_node(c, &h.node.id)?;
+                // Deleted since the search: skip it.
+                let n = match rows::live_node(c, &h.node.id) {
+                    Ok(n) => n,
+                    Err(CoreError::NotFound { .. }) => continue,
+                    Err(e) => return Err(e),
+                };
                 let age = (now - n.updated_at) as f64 / DAY_MS;
                 items.push((
                     i,
