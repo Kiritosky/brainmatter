@@ -1024,7 +1024,7 @@ pub(crate) fn list_skills(cx: &ToolCx, a: ListSkillsArgs) -> Out {
             let review = if s.reviewed { "" } else { " (not reviewed by the user)" };
             let waits = if s.pending { " (a change waits for review)" } else { "" };
             let hash = if a.hashes == Some(true) {
-                format!(" [{}]", &s.hash[..12])
+                format!(" [{}]", s.hash.get(..12).unwrap_or(&s.hash))
             } else {
                 String::new()
             };
@@ -1055,7 +1055,7 @@ pub(crate) fn get_skill(cx: &ToolCx, a: GetSkillArgs) -> Out {
         s.slug,
         format::short(&s.node.id),
         s.version,
-        &s.hash[..12],
+        s.hash.get(..12).unwrap_or(&s.hash),
         s.description,
         s.body
     );

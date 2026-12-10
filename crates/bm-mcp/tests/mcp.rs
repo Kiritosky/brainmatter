@@ -1557,6 +1557,12 @@ async fn reviewed_skill_file_is_served() {
     let (t, err) = call(&c, "read_attachment", read).await;
     assert!(!err && t.contains("print(1)"), "{t}");
 
+    // Replaced under the same path: still the reviewed bytes.
+    s.engine.add_attachment(&ai, &id, "scripts/a.py", None, b"print(2)").unwrap();
+    let read = json!({"entry": "pdf", "file": "scripts/a.py"});
+    let (t, err) = call(&c, "read_attachment", read).await;
+    assert!(!err && t.contains("print(1)") && !t.contains("print(2)"), "{t}");
+
     c.cancel().await.unwrap();
     s.shutdown.cancel();
 }
