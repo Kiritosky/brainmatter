@@ -2,6 +2,18 @@
 
 Dieser Text erscheint in der App und auf GitHub. Ein Release ohne Eintrag für seine Version schlägt fehl. Die englische Fassung steht in [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 1.6.0 · unreleased
+
+Projekte haben jetzt einen Stand, eine KI holt sich das Wichtigste zu einem Thema in Kurzform, und eine Änderung der KI an einem geprüften Skill nimmt ihn deinen Clients nicht mehr weg.
+
+### Neu
+- **Projektstand:** Jedes Projekt kann einen Stand haben: wo es steht, was als Nächstes kommt, was offen ist. Eine KI liest und ersetzt ihn mit `project_status` und schreibt ihn, wenn sie fertig ist oder übergibt. Er steht im Projekt-Überblick ganz oben, ist ein gewöhnlicher Eintrag mit Verlauf und Rückgängig und lässt sich in der App bearbeiten.
+- **Kurzfassung zu einem Thema:** Mit `brief` bekommt eine KI in einem Rutsch, was zu einem Thema bekannt ist, das Wichtigste zuerst: Entscheidungen, Konventionen und Korrekturen vor Aufgaben, Frischeres vor Älterem. Es passt in ein Token-Budget und kürzt keinen Eintrag mitten im Satz.
+- **Skill-Versionen mit Diff:** Jedes Speichern eines Skills legt eine neue Version mit Hash an. Wartet eine Änderung der KI auf dich, zeigt die App nur, was sich seit deiner Freigabe geändert hat, mit „Übernehmen“. Clients, die einen Skill lokal ablegen, erkennen am Hash, wann er sich geändert hat.
+
+### Behoben
+- Eine Änderung der KI an einem geprüften Skill nimmt ihn deinen Clients nicht mehr weg, bis du hinschaust: Sie behalten die geprüfte Version.
+
 ## 1.5.1 · 2026-12-03
 
 Skills mit Skripten liegen jetzt gleich so im Skill-Menü, dass die KI sie ausführen kann.
