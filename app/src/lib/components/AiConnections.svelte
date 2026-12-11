@@ -11,8 +11,8 @@
   import { pop } from '#lib/ui/motion.ts';
   import { avatarStyle, tint } from '#lib/ui/tint.ts';
 
-  type Preset = 'Claude Code' | 'Claude Desktop' | 'Cursor' | 'Codex' | 'Andere';
-  const PRESETS: Preset[] = ['Claude Code', 'Claude Desktop', 'Cursor', 'Codex', 'Andere'];
+  type Preset = 'Claude Code' | 'Claude Desktop' | 'Cursor' | 'Codex' | 'Antigravity' | 'Andere';
+  const PRESETS: Preset[] = ['Claude Code', 'Claude Desktop', 'Cursor', 'Codex', 'Antigravity', 'Andere'];
   const SCOPES: { scope: Scope; label: string; hint: string }[] = [
     { scope: 'read', label: t('Lesen', 'Read'), hint: t('Suchen und Einträge lesen', 'Search and read entries') },
     { scope: 'write', label: t('Schreiben', 'Write'), hint: t('Einträge und Verbindungen anlegen und ändern', 'Create and change entries and links') },
@@ -208,6 +208,11 @@
           where: t('In ~/.codex/config.toml eintragen', 'Add to ~/.codex/config.toml'),
           text: `[mcp_servers.brainmatter]\ncommand = "${bridge}"\nenv = { BRAINMATTER_TOKEN = "${token}", BRAINMATTER_URL = "${url}" }`,
         };
+      case 'Antigravity':
+        return {
+          where: t('In ~/.gemini/config/mcp_config.json eintragen', 'Add to ~/.gemini/config/mcp_config.json'),
+          text: JSON.stringify({ mcpServers: { brainmatter: { serverUrl: url, headers: { Authorization: `Bearer ${token}` } } } }, null, 2),
+        };
       default:
         return { where: 'MCP-Server (Streamable HTTP)', text: `URL:    ${url}\nHeader: Authorization: Bearer ${token}` };
     }
@@ -340,7 +345,7 @@
       <div class="mb-4 flex flex-col items-center rounded-xl border border-dashed border-line px-6 py-8 text-center">
         <div class="mb-3 flex h-11 w-11 items-center justify-center text-faint"><Bot size={20} /></div>
         <p class="font-medium">{t('Noch keine KI verbunden', 'No AI client connected yet')}</p>
-        <p class="mt-1 text-xs text-faint">{t('Verbinde Claude, Cursor oder Codex, damit sie dein Wissen lesen und erweitern können.', 'Connect Claude, Cursor or Codex so they can read and extend what you know.')}</p>
+        <p class="mt-1 text-xs text-faint">{t('Verbinde Claude, Cursor, Codex oder Antigravity, damit sie dein Wissen lesen und erweitern können.', 'Connect Claude, Cursor, Codex or Antigravity so they can read and extend what you know.')}</p>
       </div>
     {/if}
     <button class="btn-primary" onclick={start}><Plus size={15} /> {t('KI verbinden', 'Connect AI')}</button>
@@ -352,7 +357,7 @@
 
   <form onsubmit={create}>
     <div class="section-title">{t('Welche KI?', 'Which AI?')}</div>
-    <div class="mb-3 grid grid-cols-5 gap-1.5">
+    <div class="mb-3 grid grid-cols-3 gap-1.5">
       {#each PRESETS as p (p)}
         {@const hint = presetHint(p)}
         <button type="button"

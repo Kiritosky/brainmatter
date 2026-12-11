@@ -2,6 +2,13 @@
 
 This text appears in the app when it runs in English, and above the German version in the release notes on GitHub. Every version in [CHANGELOG.md](CHANGELOG.md) needs its entry here too.
 
+## 1.6.1 · 2026-12-11
+
+Brainmatter now connects to Antigravity as well.
+
+### New
+- **Antigravity:** The AI connections set up the Antigravity CLI (`agy`) in one click. Brainmatter adds itself to `~/.gemini/config/mcp_config.json`, puts the memory rule in a file of its own in `~/.gemini/config/rules` and keeps the skill menu in `~/.gemini/config/skills` current. The Antigravity app reads the same files.
+
 ## 1.6.0 · 2026-12-10
 
 Projects now have a status, an AI client gets the essentials on a topic in short form, and an AI's change to a reviewed skill no longer takes it away from your clients.

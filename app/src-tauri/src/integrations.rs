@@ -32,11 +32,17 @@ pub enum Target {
     ClaudeDesktop,
     Cursor,
     Codex,
+    Antigravity,
 }
 
 impl Target {
-    pub const ALL: [Target; 4] =
-        [Target::ClaudeCode, Target::ClaudeDesktop, Target::Cursor, Target::Codex];
+    pub const ALL: [Target; 5] = [
+        Target::ClaudeCode,
+        Target::ClaudeDesktop,
+        Target::Cursor,
+        Target::Codex,
+        Target::Antigravity,
+    ];
 
     /// Also the client's name in the registry and its actor in the graph.
     pub fn name(self) -> &'static str {
@@ -45,6 +51,7 @@ impl Target {
             Target::ClaudeDesktop => "Claude Desktop",
             Target::Cursor => "Cursor",
             Target::Codex => "Codex",
+            Target::Antigravity => "Antigravity",
         }
     }
 
@@ -148,6 +155,15 @@ impl Integrations {
                 self.applications.join("Cursor.app").exists() || self.home.join(".cursor").exists()
             }
             Target::Codex => self.home.join(".codex").exists(),
+            // The CLI installs `agy` to `~/.local/bin`; `~/.gemini/antigravity` is what
+            // the first versions left behind.
+            Target::Antigravity => {
+                self.home.join(".local/bin/agy").is_file()
+                    || self.home.join(".gemini/antigravity-cli").exists()
+                    || self.home.join(".gemini/config").exists()
+                    || self.applications.join("Antigravity.app").exists()
+                    || self.home.join(".gemini/antigravity").exists()
+            }
         };
         let unavailable_reason = if !installed {
             Some(match crate::i18n::german() {
@@ -201,6 +217,13 @@ impl Integrations {
                 });
                 set_json_server(&self.cursor_config(), Some(entry))
             }
+            Target::Antigravity => {
+                let entry = json!({
+                    "serverUrl": self.url,
+                    "headers": { "Authorization": format!("Bearer {token}") },
+                });
+                set_json_server(&self.antigravity_config(), Some(entry))
+            }
             Target::Codex => {
                 let bridge = self.bridge.display().to_string();
                 set_codex_server(&self.codex_config(), Some((&bridge, token, &self.url)))
@@ -221,6 +244,7 @@ impl Integrations {
             Target::ClaudeDesktop => set_json_server(&self.desktop_config(), None),
             Target::Cursor => set_json_server(&self.cursor_config(), None),
             Target::Codex => set_codex_server(&self.codex_config(), None),
+            Target::Antigravity => set_json_server(&self.antigravity_config(), None),
         };
         entry.and(rule)
     }
@@ -235,6 +259,11 @@ impl Integrations {
 
     fn codex_config(&self) -> PathBuf {
         self.home.join(".codex/config.toml")
+    }
+
+    /// Shared by the Antigravity app, IDE and CLI.
+    fn antigravity_config(&self) -> PathBuf {
+        self.home.join(".gemini/config/mcp_config.json")
     }
 
     fn claude_code_config(&self) -> PathBuf {
@@ -252,6 +281,7 @@ impl Integrations {
             Target::ClaudeCode => in_json(self.claude_code_config()),
             Target::ClaudeDesktop => in_json(self.desktop_config()),
             Target::Cursor => in_json(self.cursor_config()),
+            Target::Antigravity => in_json(self.antigravity_config()),
             Target::Codex => fs::read_to_string(self.codex_config())
                 .ok()
                 .and_then(|raw| raw.parse::<toml_edit::DocumentMut>().ok())
@@ -279,6 +309,9 @@ impl Integrations {
                 Some(if used { over } else { dir.join("AGENTS.md") })
             }
             Target::Cursor => Some(self.home.join(format!(".cursor/rules/{SERVER_NAME}.mdc"))),
+            Target::Antigravity => {
+                Some(self.home.join(format!(".gemini/config/rules/{SERVER_NAME}.md")))
+            }
             Target::ClaudeDesktop => None,
         }
     }
@@ -286,7 +319,7 @@ impl Integrations {
     pub fn has_rule(&self, target: Target) -> bool {
         match (target, self.rule_file(target)) {
             (_, None) => false,
-            (Target::Cursor, Some(path)) => path.is_file(),
+            (Target::Cursor | Target::Antigravity, Some(path)) => path.is_file(),
             (_, Some(path)) => {
                 fs::read_to_string(path).is_ok_and(|s| s.contains(&rule_marker("start")))
             }
@@ -297,9 +330,9 @@ impl Integrations {
     /// the file stays as it was; a file that held only the rule goes away.
     pub fn set_rule(&self, target: Target, rule: Option<&str>) -> Result<(), SetupError> {
         let Some(path) = self.rule_file(target) else { return Ok(()) };
-        if target == Target::Cursor {
+        if let Some(own) = own_rule(target) {
             return match rule {
-                Some(text) => write_config(&path, cursor_rule(text).as_bytes()),
+                Some(text) => write_config(&path, own(text).as_bytes()),
                 None => remove_file(&path),
             };
         }
@@ -334,8 +367,8 @@ impl Integrations {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
             Err(e) => return Err(SetupError::Io(path, e)),
         };
-        let new = if target == Target::Cursor {
-            cursor_rule(&rule_text(old.contains(WRITES)))
+        let new = if let Some(own) = own_rule(target) {
+            own(&rule_text(old.contains(WRITES)))
         } else {
             let Some((a, b)) = rule_block(&old) else { return Ok(false) };
             let text = rule_text(old[a..b].contains(WRITES));
@@ -361,6 +394,7 @@ impl Integrations {
             }),
             Target::Codex => Some(self.home.join(".agents/skills")),
             Target::Cursor => Some(self.home.join(".cursor/skills")),
+            Target::Antigravity => Some(self.home.join(".gemini/config/skills")),
             Target::ClaudeDesktop => None,
         }
     }
@@ -613,10 +647,26 @@ fn without_rule(text: &str) -> String {
     }
 }
 
-/// A rule file of its own, applied to every chat.
+/// Tools that get a rule file of their own, applied to every chat, rather than a
+/// block in a shared one.
+fn own_rule(target: Target) -> Option<fn(&str) -> String> {
+    match target {
+        Target::Cursor => Some(cursor_rule),
+        Target::Antigravity => Some(antigravity_rule),
+        _ => None,
+    }
+}
+
 fn cursor_rule(text: &str) -> String {
     format!(
         "---\ndescription: Brainmatter, long-term memory over MCP\nalwaysApply: true\n---\n\n{text}"
+    )
+}
+
+/// Antigravity drops a rule without a valid `trigger`.
+fn antigravity_rule(text: &str) -> String {
+    format!(
+        "---\ntrigger: always_on\ndescription: Brainmatter, long-term memory over MCP\n---\n\n{text}"
     )
 }
 
@@ -890,6 +940,40 @@ mod tests {
             i.status(Target::Cursor).rule_file.unwrap(),
             format!("~/.cursor/rules/{SERVER_NAME}.mdc")
         );
+    }
+
+    #[test]
+    fn antigravity_roundtrip() {
+        let (_d, i) = setup();
+        assert!(!i.status(Target::Antigravity).installed);
+        write(&i.home.join(".local/bin/agy"), "");
+        let status = i.status(Target::Antigravity);
+        assert!(status.available, "needs no bridge");
+        assert_eq!(status.skills_dir.as_deref(), Some("~/.gemini/config/skills"));
+
+        i.configure(Target::Antigravity, TOKEN).unwrap();
+        let path = i.antigravity_config();
+        assert!(path.ends_with(".gemini/config/mcp_config.json"));
+        let v: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        let entry = &v["mcpServers"][SERVER_NAME];
+        assert_eq!(entry["serverUrl"], i.url.as_str());
+        assert_eq!(entry["headers"]["Authorization"], format!("Bearer {TOKEN}"));
+        assert!(i.is_configured(Target::Antigravity));
+
+        i.set_rule(Target::Antigravity, Some(&rule_text(false))).unwrap();
+        let rule = i.rule_file(Target::Antigravity).unwrap();
+        assert!(rule.ends_with(format!(".gemini/config/rules/{SERVER_NAME}.md")));
+        let raw = fs::read_to_string(&rule).unwrap();
+        assert!(raw.starts_with("---\ntrigger: always_on\n"), "{raw}");
+        assert!(i.has_rule(Target::Antigravity));
+        // A newer wording keeps it read-only.
+        fs::write(&rule, raw.replace("## Brainmatter", "## Old")).unwrap();
+        assert!(i.refresh_rule(Target::Antigravity).unwrap());
+        assert_eq!(fs::read_to_string(&rule).unwrap(), raw);
+
+        i.remove(Target::Antigravity).unwrap();
+        assert!(!i.is_configured(Target::Antigravity));
+        assert!(!rule.exists());
     }
 
     #[test]

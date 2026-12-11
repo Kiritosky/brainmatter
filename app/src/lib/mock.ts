@@ -860,9 +860,9 @@ const MEMORY_RULE =
 const MEMORY_RULE_WRITE =
   '- Save unasked what a later session will need, as soon as it comes up: decisions with their reasons, findings, conventions, my corrections, open tasks. Use `capture`, and `update` an existing entry rather than adding a near-duplicate.\n' +
   '- No secrets, and nothing that code or git already records.\n';
-const TARGET_NAMES: Record<string, string> = { claude_code: 'Claude Code', claude_desktop: 'Claude Desktop', cursor: 'Cursor', codex: 'Codex' };
-const RULE_FILES: Record<string, string> = { claude_code: '~/.claude/CLAUDE.md', cursor: '~/.cursor/rules/brainmatter.mdc', codex: '~/.codex/AGENTS.md' };
-const SKILL_DIRS: Record<string, string> = { claude_code: '~/.claude/skills', cursor: '~/.cursor/skills', codex: '~/.agents/skills' };
+const TARGET_NAMES: Record<string, string> = { claude_code: 'Claude Code', claude_desktop: 'Claude Desktop', cursor: 'Cursor', codex: 'Codex', antigravity: 'Antigravity' };
+const RULE_FILES: Record<string, string> = { claude_code: '~/.claude/CLAUDE.md', cursor: '~/.cursor/rules/brainmatter.mdc', codex: '~/.codex/AGENTS.md', antigravity: '~/.gemini/config/rules/brainmatter.md' };
+const SKILL_DIRS: Record<string, string> = { claude_code: '~/.claude/skills', cursor: '~/.cursor/skills', codex: '~/.agents/skills', antigravity: '~/.gemini/config/skills' };
 /** Clients whose own instructions hold the memory rule. */
 const rules = new Set<string>();
 /** Clients whose skill folder holds Brainmatter's commands and skills. */
@@ -919,7 +919,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
     if (target) skillMenus.delete(target);
   },
   integrations: () =>
-    ([['claude_code', 'Claude Code', true], ['claude_desktop', 'Claude Desktop', true], ['cursor', 'Cursor', true], ['codex', 'Codex', false]] as const).map(
+    ([['claude_code', 'Claude Code', true], ['claude_desktop', 'Claude Desktop', true], ['cursor', 'Cursor', true], ['codex', 'Codex', false], ['antigravity', 'Antigravity', false]] as const).map(
       ([target, name, installed]) => ({
         target,
         name,
@@ -1226,7 +1226,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
     nodes.delete(n.id);
     notify({ type: 'node_deleted', id: n.id });
   },
-  app_version: () => '1.6.0',
+  app_version: () => '1.6.1',
   // Only when asked, so screenshots do not all show an update.
   check_update: () => (updateChecks++ > 0 ? { version: '0.5.0', notes: '### Neu\n- **Etwas Schönes:** Ein Beispiel für Update-Notizen.' } : null),
   install_update: () => undefined,

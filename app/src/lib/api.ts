@@ -460,7 +460,7 @@ export interface McpInfo {
   rule_read_only: string;
 }
 
-export type IntegrationTarget = 'claude_code' | 'claude_desktop' | 'cursor' | 'codex';
+export type IntegrationTarget = 'claude_code' | 'claude_desktop' | 'cursor' | 'codex' | 'antigravity';
 
 export interface Integration {
   target: IntegrationTarget;

@@ -2,6 +2,13 @@
 
 Dieser Text erscheint in der App und auf GitHub. Ein Release ohne Eintrag für seine Version schlägt fehl. Die englische Fassung steht in [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 1.6.1 · 2026-12-11
+
+Brainmatter verbindet sich jetzt auch mit Antigravity.
+
+### Neu
+- **Antigravity:** In den KI-Verbindungen lässt sich die Antigravity CLI (`agy`) mit einem Klick einrichten. Brainmatter trägt sich in `~/.gemini/config/mcp_config.json` ein, legt die Gedächtnis-Regel als eigene Datei in `~/.gemini/config/rules` ab und hält das Skill-Menü in `~/.gemini/config/skills` aktuell. Die Antigravity-App liest dieselben Dateien.
+
 ## 1.6.0 · 2026-12-10
 
 Projekte haben jetzt einen Stand, eine KI holt sich das Wichtigste zu einem Thema in Kurzform, und eine Änderung der KI an einem geprüften Skill nimmt ihn deinen Clients nicht mehr weg.

@@ -17,7 +17,7 @@
 
 ![Finding an entry, watching Claude Code add one live, and what the AI clients did](docs/screenshots/demo.gif)
 
-Brainmatter keeps simple entries, connects them by topic, and groups them into nested projects. Everything is stored on your Mac in an encrypted vault. Claude, Cursor, Codex and other tools connect through [MCP](https://modelcontextprotocol.io), so what one model learns is there for the next, and you can see and undo everything they do.
+Brainmatter keeps simple entries, connects them by topic, and groups them into nested projects. Everything is stored on your Mac in an encrypted vault. Claude, Cursor, Codex, Antigravity and other tools connect through [MCP](https://modelcontextprotocol.io), so what one model learns is there for the next, and you can see and undo everything they do.
 
 **Why it exists:** AI tools forget everything between sessions, and most tools that fix this send your notes to someone's server. Here the memory is yours: local, encrypted, readable by you, and open source.
 
@@ -41,10 +41,10 @@ Brainmatter keeps simple entries, connects them by topic, and groups them into n
 - Yours to adjust: group backgrounds, entry size, line weight, labels, accent colour, motion
 
 **AI access you stay in control of**
-- Set up Claude Code, Claude Desktop, Cursor and Codex in one click
+- Set up Claude Code, Claude Desktop, Cursor, Codex and Antigravity in one click
 - With one switch, a short rule tells the AI client to look things up in Brainmatter before a task and to save what the next session needs, without being asked
 - A skill vault: instructions your AI tools load by themselves when a task fits, per project or for everything, editable in the app, and importable from GitHub in the Agent Skills format
-- A skill menu for apps that show skills but not MCP commands: your commands, templates and skills appear in the skill folders of Claude Code, Codex and Cursor
+- A skill menu for apps that show skills but not MCP commands: your commands, templates and skills appear in the skill folders of Claude Code, Codex, Cursor and Antigravity
 - Each client gets its own token, limited to read, write or delete, optionally to certain projects, and if you like to a day, a week or a month
 - Copy a project's context as Markdown for chat apps without MCP
 - Whatever an AI writes is attributed to it and marked as unreviewed until you have seen it
@@ -147,13 +147,13 @@ Connected models also get commands you can call by name, in Claude Code as `/mcp
 
 `project_status` reads or replaces a project's status, a single entry that says where it stands and what comes next; `project_overview` shows it first. `brief` condenses what is known on a topic into a short digest, best first, within a token budget you can set (1,500 by default, 200 to 8,000), dropping whole items rather than cutting one. Replacing the status needs a token that may write.
 
-Models are also told to save decisions, findings and your corrections without being asked, so what one model learns is there for the next. When you connect a client, Brainmatter can also put a short rule into its own instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` or a Cursor rule) so it turns to Brainmatter before every task, and keeps that rule's wording current. For other clients, the settings give you the rule to copy.
+Models are also told to save decisions, findings and your corrections without being asked, so what one model learns is there for the next. When you connect a client, Brainmatter can also put a short rule into its own instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, a Cursor rule or an Antigravity rule in `~/.gemini/config/rules`) so it turns to Brainmatter before every task, and keeps that rule's wording current. For other clients, the settings give you the rule to copy.
 
 Skills are the vault's answer to scattered prompt files: a description that says when to use them, instructions, and optional files such as scripts. A model sees the descriptions through `list_skills` and loads a skill with `get_skill` when the task fits, whichever client it runs in. Import them from any public GitHub repository that uses the [Agent Skills](https://agentskills.io) layout, a folder with a `SKILL.md`, and update them from there later. An export writes them back in that layout, ready for `~/.claude/skills`. Reviewed skills also appear as prompts, such as `/mcp__brainmatter__skill-pdf-forms`. Every save makes a new version with a hash; while an AI's change waits for you, clients keep getting the version you reviewed, and the app shows only what changed since then, with an Approve button. `get_skill` shows version and hash, and `list_skills` the hashes on request (`hashes: true`), for clients that keep a local copy.
 
 Templates you have reviewed also appear as MCP prompts, so in Claude Code a template called "Code Review" becomes `/mcp__brainmatter__code-review`. A reviewed template named like a command replaces it, which is how you adapt one. Whatever an AI writes or changes in a template stays out of that list until you have looked at it, and connected clients are told when the list changes.
 
-Some apps built on Claude Code, Codex or Cursor show skills from a folder but not MCP commands. With **In the skill menu** on for a connection, Brainmatter keeps its commands, your reviewed templates and your skills in that client's skill folder, as far as the connection may see them: `~/.claude/skills`, `~/.agents/skills` or `~/.cursor/skills`. Cursor also reads the other two, so it gets no copy of its own while Claude Code or Codex has the menu on. Each one is a folder named `brainmatter-<name>` whose `SKILL.md` marks it as Brainmatter's; nothing else in the folder is touched, and switching the menu off removes them. For each skill you choose how it goes there: directly as files, the whole skill with its scripts, or through Brainmatter, as a short `SKILL.md` that has the model load it with `get_skill`. Skills from GitHub and skills with files of their own, such as scripts, start as files, since those files have to be on disk to run. Other skills go through Brainmatter. Templates and commands always go through Brainmatter, filled in by `get_template`.
+Some apps built on Claude Code, Codex or Cursor show skills from a folder but not MCP commands. With **In the skill menu** on for a connection, Brainmatter keeps its commands, your reviewed templates and your skills in that client's skill folder, as far as the connection may see them: `~/.claude/skills`, `~/.agents/skills`, `~/.cursor/skills` or `~/.gemini/config/skills`. Cursor also reads the other two, so it gets no copy of its own while Claude Code or Codex has the menu on. Each one is a folder named `brainmatter-<name>` whose `SKILL.md` marks it as Brainmatter's; nothing else in the folder is touched, and switching the menu off removes them. For each skill you choose how it goes there: directly as files, the whole skill with its scripts, or through Brainmatter, as a short `SKILL.md` that has the model load it with `get_skill`. Skills from GitHub and skills with files of their own, such as scripts, start as files, since those files have to be on disk to run. Other skills go through Brainmatter. Templates and commands always go through Brainmatter, filled in by `get_template`.
 
 Projects and documentation pages are also available as MCP resources (`brainmatter://projects`, `brainmatter://project/{id}`, `brainmatter://doc/{id}`), within the same limits as the tools. Listing them never asks for Touch ID.
 
